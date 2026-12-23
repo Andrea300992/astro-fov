@@ -304,10 +304,14 @@
   <section class="rounded-2xl bg-gsurf border border-gborder/70 px-4 sm:px-5 py-3 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
     <div class="space-y-1 min-w-0">
       <div class="flex flex-wrap items-center gap-2">
-        <span id="tId" class="font-mono text-[16px] font-semibold text-gtext">NGC 1514</span>
-        <span id="tName" class="text-[14px] text-gtext2"></span>
-        <span id="tCat" class="font-mono text-[11px] bg-gsurf2 text-gtext2 px-2 py-0.5 rounded-full">NGC</span>
-        <span id="tType" class="font-mono text-[11px] bg-gsurf2 text-gtext2 px-2 py-0.5 rounded-full">Planetaria</span>
+        <span id="tId" class="font-mono text-[16px] font-semibold text-gtext">M31</span>
+        <span id="tName" class="text-[14px] text-gtext2">Andromeda Galaxy</span>
+        <span id="tCat" class="font-mono text-[11px] bg-gsurf2 text-gtext2 px-2 py-0.5 rounded-full">Messier</span>
+        <span id="tType" class="font-mono text-[11px] bg-gsurf2 text-gtext2 px-2 py-0.5 rounded-full">Galassia</span>
+        <button id="setDefaultTargetBtn" type="button" aria-pressed="false" title="Salva come oggetto predefinito all'avvio"
+          class="inline-flex items-center gap-1 rounded-full bg-gsurf2 hover:bg-gsurf3 border border-gborder/70 px-2.5 py-0.5 text-[11px] font-mono text-gtext2 hover:text-gtext transition-colors whitespace-nowrap">☆ Imposta predefinito</button>
+        <button id="copyTargetLinkBtn" type="button" title="Copia link diretto a questo oggetto"
+          class="inline-flex items-center gap-1 rounded-full bg-gsurf2 hover:bg-gsurf3 border border-gborder/70 px-2.5 py-0.5 text-[11px] font-mono text-gtext2 hover:text-gtext transition-colors whitespace-nowrap">Link oggetto</button>
       </div>
       <p id="tNote" class="text-xs text-gmuted"></p>
     </div>
@@ -575,7 +579,16 @@
       <button id="monthsAllBtn" type="button" class="rounded-full border border-gborder/70 bg-gsurf2 hover:bg-gsurf3 px-2.5 py-1 font-mono text-[11px] text-gtext2 transition-colors whitespace-nowrap">Tutti</button>
       <span id="nightWindowOut" class="font-mono text-[11px] text-gmuted sm:ml-auto whitespace-nowrap"></span>
     </div>
-    <div id="catChips" class="px-4 sm:px-5 py-2.5 border-b border-gborder/70 flex flex-wrap gap-1.5"></div>
+    <div class="px-4 sm:px-5 py-2.5 border-b border-gborder/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+      <div id="catChips" class="flex flex-wrap gap-1.5"></div>
+      <div class="relative w-full sm:w-[270px] shrink-0" id="plannerSearchWrap">
+        <input id="plannerSearchInput" type="text" autocomplete="off" placeholder="Filtra o cerca oggetto (NGC, M, RA Dec)"
+          class="w-full rounded-full bg-gbg border border-gborder px-3.5 pr-16 py-1.5 text-xs text-gtext placeholder:text-gmuted focus:outline-none focus:border-gblue">
+        <button id="plannerSearchBtn" type="button"
+          class="absolute right-1 top-1/2 -translate-y-1/2 rounded-full bg-gsurf2 hover:bg-gsurf3 text-gtext px-3 py-0.5 text-[11px] font-medium">Cerca</button>
+        <div id="plannerSearchDropdown" class="hidden absolute left-0 right-0 top-[calc(100%+6px)] bg-gsurf border border-gborder rounded-2xl shadow-2xl max-h-64 overflow-y-auto z-40 divide-y divide-gborder/60"></div>
+      </div>
+    </div>
     <div id="targetMobileList" class="md:hidden divide-y divide-gborder/60 max-h-[60vh] overflow-y-auto"></div>
     <div class="hidden md:block overflow-x-auto max-h-[420px] overflow-y-auto">
       <table class="w-full border-collapse text-xs">
@@ -606,13 +619,21 @@ const STORAGE_SETUP = "astro_fov_u_setup";
 const STORAGE_MODE  = "astro_fov_u_mode";
 const STORAGE_NIGHT = "astro_fov_u_night";
 const STORAGE_LANG     = "astro_fov_u_lang";
-const STORAGE_OBJLABEL = "astro_fov_u_objlabel";
+const STORAGE_OBJLABEL       = "astro_fov_u_objlabel";
+const STORAGE_DEFAULT_TARGET = "astro_fov_u_default_target";
 
 const I18N = {
   it: {
     top_tagline: "Astro-FOV · Simulatore Campo Inquadrato & Analisi Sensore",
     btn_setup: "Setup", btn_night: "Notte", view_compare: "Confronto", solo: "Solo", btn_search: "Cerca",
-    search_ph: "Cerca oggetto (NGC 1514, Sh2-308) o RA Dec", lbl_size: "Dimensione", lbl_max_alt: "Alt. Max Notte", lbl_transit: "Transito",
+    tgt_set_default: "☆ Imposta predefinito", tgt_is_default: "★ Predefinito",
+    tgt_set_default_title: "Salva questo oggetto come predefinito all'avvio",
+    tgt_clear_default_title: "Ripristina l'oggetto predefinito base (M31)",
+    tgt_saved_msg: "impostato come oggetto predefinito.",
+    tgt_reset_msg: "Predefinito ripristinato (M31).",
+    tgt_copy_link: "Link oggetto", tgt_copy_link_title: "Copia link diretto a questo oggetto",
+    tgt_link_copied: "Link oggetto copiato!", tgt_url_not_found: "non trovato da URL, caricato predefinito.",
+    search_ph: "Cerca oggetto (NGC 1514, Sh2-308) o RA Dec", planner_search_ph: "Filtra o cerca oggetto (NGC, M, RA Dec)", lbl_size: "Dimensione", lbl_max_alt: "Alt. Max Notte", lbl_transit: "Transito",
     mtab_sim: "Simulatore", mtab_map: "Mappa", mtab_planner: "Pianifica",
     sky_mobile_hdr: "Parametri cielo & ripresa", sky_sqm: "Qualità cielo (SQM)", sky_filter: "Modalità ripresa", sky_snr: "Obiettivo SNR", sky_bin: "Binning sensore",
     seeing_custom_lbl: "Valore misurato:", seeing_opt_auto: "Auto (stima da SQM)", seeing_opt_good: "Ottimo · 1.5\"", seeing_opt_avg: "Medio · 2.5\"", seeing_opt_poor: "Turbolento · 3.5\"", seeing_opt_custom: "Personalizzato (manuale)…",
@@ -637,7 +658,14 @@ const I18N = {
   en: {
     top_tagline: "Astro-FOV · Deep-Sky Field of View & Sensor Analyzer",
     btn_setup: "Setup", btn_night: "Night", view_compare: "Compare", solo: "Only", btn_search: "Search",
-    search_ph: "Search target (NGC 1514, Sh2-308) or RA Dec", lbl_size: "Size", lbl_max_alt: "Max Night Alt.", lbl_transit: "Transit",
+    tgt_set_default: "☆ Set default", tgt_is_default: "★ Default",
+    tgt_set_default_title: "Save this target as the startup default",
+    tgt_clear_default_title: "Reset startup default target (M31)",
+    tgt_saved_msg: "set as default target.",
+    tgt_reset_msg: "Default reset (M31).",
+    tgt_copy_link: "Target link", tgt_copy_link_title: "Copy direct link to this target",
+    tgt_link_copied: "Target link copied!", tgt_url_not_found: "not found from URL, loaded default.",
+    search_ph: "Search target (NGC 1514, Sh2-308) or RA Dec", planner_search_ph: "Filter or search target (NGC, M, RA Dec)", lbl_size: "Size", lbl_max_alt: "Max Night Alt.", lbl_transit: "Transit",
     mtab_sim: "Simulator", mtab_map: "Map", mtab_planner: "Planner",
     sky_mobile_hdr: "Sky & imaging parameters", sky_sqm: "Sky quality (SQM)", sky_filter: "Imaging mode", sky_snr: "Target SNR", sky_bin: "Sensor binning",
     seeing_custom_lbl: "Measured value:", seeing_opt_auto: "Auto (SQM estimate)", seeing_opt_good: "Good · 1.5\"", seeing_opt_avg: "Average · 2.5\"", seeing_opt_poor: "Turbulent · 3.5\"", seeing_opt_custom: "Custom (manual)…",
@@ -773,6 +801,7 @@ const CATALOG = [
   { id: "M31", name: "Andromeda Galaxy", cat: "Messier", type: "Galassia", ra: 10.6847, dec: 41.2687, size: 178.0, sizeMin: 63.0, mag: 3.4, sb: 22.2, nb: false, note: "Nearest major spiral galaxy." },
   { id: "M42", name: "Orion Nebula", cat: "Messier", type: "Nebulosa", ra: 83.8221, dec: -5.3911, size: 85.0, sizeMin: 60.0, mag: 4.0, sb: 20.5, nb: true, note: "Brightest diffuse nebula in the sky." }
 ];
+const DEFAULT_TARGET = CATALOG.find(o => o.id === "M31") || CATALOG[0];
 
 // STATE
 function sGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
@@ -803,7 +832,7 @@ const state = {
   mobileTab: "sim",
   nightMode: false,
   setups: { A: makeSetup("tec140", "mor_c361000", "#8ab4f8"), B: makeSetup("tec140", "qhy_minicam8", "#fdd663") },
-  target: CATALOG[0],
+  target: DEFAULT_TARGET,
   survey: "CDS/P/DSS2/color",
   sqm: 21.5,
   seeingChoice: "auto",   // 'auto' | '1.5' | '2.5' | '3.5' | 'custom'
@@ -818,7 +847,7 @@ const state = {
   typeFilter: "ALL",
   enabledCats: new Set(CATALOG_CATS.filter(c => c !== "Messier")),
   combinedFovDeg: 3.1,
-  viewRa: CATALOG[0].ra, viewDec: CATALOG[0].dec,
+  viewRa: DEFAULT_TARGET.ra, viewDec: DEFAULT_TARGET.dec,
   pickMarker: null,
   pickOffline: false,
   showReticle: true, showObjLabel: true, mapFullscreen: false, stretch: 1.05,
@@ -1380,6 +1409,128 @@ function renderSkyReadouts() {
   document.getElementById("mobileSkySummary").textContent = `SQM ${state.sqm.toFixed(1)} · ${f.toFixed(1)}" · ${state.filterMode.toUpperCase()} · SNR ${state.targetSnr} · Bin ${state.bin}×${state.bin}`;
 }
 
+function getHashParam(name) {
+  const h = location.hash ? location.hash.slice(1) : "";
+  if (!h) return null;
+  for (const part of h.split("&")) {
+    const eq = part.indexOf("=");
+    if (eq === -1) continue;
+    if (part.slice(0, eq) === name) return part.slice(eq + 1);
+  }
+  return null;
+}
+
+function getUrlTargetParam() {
+  const hVal = getHashParam("target");
+  if (hVal) {
+    try { return decodeURIComponent(hVal.replace(/\+/g, " ")).trim(); } catch { return hVal.trim(); }
+  }
+  const qVal = new URLSearchParams(location.search).get("target");
+  return qVal ? qVal.trim() : null;
+}
+
+function loadSavedDefaultTarget() {
+  try {
+    const raw = sGet(STORAGE_DEFAULT_TARGET);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (!obj || typeof obj.id !== "string" || !obj.id.trim()) return null;
+    const ra = Number(obj.ra), dec = Number(obj.dec), size = Number(obj.size);
+    if (!Number.isFinite(ra) || !Number.isFinite(dec) || !Number.isFinite(size) || size <= 0) return null;
+    const catMatch = CATALOG.find(c => normObjId(c.id) === normObjId(obj.id));
+    if (catMatch) return catMatch;
+    return {
+      id: obj.id.trim(),
+      name: typeof obj.name === "string" ? obj.name : obj.id.trim(),
+      cat: typeof obj.cat === "string" ? obj.cat : inferCatalogPrefix(obj.id),
+      type: typeof obj.type === "string" ? obj.type : "DSO",
+      ra: ((ra % 360) + 360) % 360,
+      dec: Math.max(-89.9, Math.min(89.9, dec)),
+      size,
+      sizeMin: (Number.isFinite(Number(obj.sizeMin)) && Number(obj.sizeMin) > 0) ? Number(obj.sizeMin) : size,
+      mag: Number.isFinite(Number(obj.mag)) && obj.mag !== null ? Number(obj.mag) : null,
+      sb: Number.isFinite(Number(obj.sb)) ? Number(obj.sb) : 23.2,
+      nb: !!obj.nb,
+      note: typeof obj.note === "string" ? obj.note : "",
+      src: typeof obj.src === "string" ? obj.src : undefined,
+      oid: Number.isFinite(Number(obj.oid)) && obj.oid !== null ? Number(obj.oid) : null
+    };
+  } catch {
+    return null;
+  }
+}
+
+function isSavedDefaultTarget(obj) {
+  const saved = loadSavedDefaultTarget();
+  return !!(saved && obj && normObjId(saved.id) === normObjId(obj.id));
+}
+
+function saveDefaultTarget(obj) {
+  if (!obj) return;
+  const clean = {
+    id: obj.id, name: obj.name || "", cat: obj.cat || "DSO", type: obj.type || "DSO",
+    ra: obj.ra, dec: obj.dec, size: obj.size, sizeMin: obj.sizeMin || obj.size,
+    mag: obj.mag ?? null, sb: Number.isFinite(obj.sb) ? obj.sb : 23.2, nb: !!obj.nb,
+    note: obj.note || "", src: obj.src || undefined, oid: obj.oid ?? null
+  };
+  sSet(STORAGE_DEFAULT_TARGET, JSON.stringify(clean));
+}
+
+function renderDefaultTargetBtn() {
+  const btn = document.getElementById("setDefaultTargetBtn");
+  if (btn) {
+    const isDef = isSavedDefaultTarget(state.target);
+    btn.textContent = isDef ? t("tgt_is_default") : t("tgt_set_default");
+    btn.setAttribute("aria-pressed", isDef ? "true" : "false");
+    btn.title = isDef ? t("tgt_clear_default_title") : t("tgt_set_default_title");
+    btn.className = isDef
+      ? "inline-flex items-center gap-1 rounded-full bg-gyellow/15 hover:bg-gyellow/25 border border-gyellow/45 px-2.5 py-0.5 text-[11px] font-mono text-gyellow transition-colors whitespace-nowrap"
+      : "inline-flex items-center gap-1 rounded-full bg-gsurf2 hover:bg-gsurf3 border border-gborder/70 px-2.5 py-0.5 text-[11px] font-mono text-gtext2 hover:text-gtext transition-colors whitespace-nowrap";
+  }
+  const lBtn = document.getElementById("copyTargetLinkBtn");
+  if (lBtn) {
+    lBtn.textContent = t("tgt_copy_link");
+    lBtn.title = t("tgt_copy_link_title");
+  }
+}
+
+async function resolveTargetByQuery(q, fallbackMsg = null) {
+  const raw = String(q || "").trim();
+  if (!raw) return null;
+  const norm = normObjId(raw);
+  const hit = CATALOG.find(o => normObjId(o.id) === norm || o.name.toLowerCase() === raw.toLowerCase());
+  if (hit) return hit;
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), 5000);
+  try {
+    const r = await fetch(`https://cds.unistra.fr/cgi-bin/nph-sesame/-ox/${encodeURIComponent(raw)}`, { signal: ctrl.signal });
+    if (!r.ok) return null;
+    const doc = new DOMParser().parseFromString(await r.text(), "application/xml");
+    const ra = parseFloat(doc.querySelector("jradeg")?.textContent);
+    const dec = parseFloat(doc.querySelector("jdedeg")?.textContent);
+    if (isNaN(ra) || isNaN(dec)) return null;
+    const oname = doc.querySelector("oname")?.textContent || raw;
+    const otype = doc.querySelector("otype")?.textContent || "";
+    const mapped = mapSimbadOtype(otype);
+    return {
+      id: cleanSimbadId(raw).toUpperCase(),
+      name: cleanSimbadId(oname),
+      cat: inferCatalogPrefix(raw),
+      type: mapped.type,
+      ra, dec,
+      size: mapped.size, sizeMin: mapped.size,
+      mag: null, sb: mapped.sb, nb: mapped.nb,
+      note: state.lang === "en" ? "Resolved via CDS SIMBAD." : "Risolto via CDS SIMBAD.",
+      src: "simbad"
+    };
+  } catch {
+    if (fallbackMsg) showToast(fallbackMsg);
+    return null;
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
 function renderTargetAndPlanner() {
   const o = state.target, vis = computeNightVis(o);
   document.getElementById("tId").textContent = o.id;
@@ -1398,6 +1549,7 @@ function renderTargetAndPlanner() {
     : "—";
   document.getElementById("tTransit").textContent = vis.transitStr;
   renderLegendObj();
+  renderDefaultTargetBtn();
   const nwOut = document.getElementById("nightWindowOut");
   if (nwOut) {
     const nWord = state.lang === "en" ? "Night" : "Notte";
@@ -1482,7 +1634,10 @@ function renderTargetAndPlanner() {
   };
 
   const activeNorm = normObjId(o.id);
-  const rows = CATALOG.filter(x => state.enabledCats.has(x.cat) && (state.typeFilter === "ALL" || x.type === state.typeFilter))
+  const pQuery = (document.getElementById("plannerSearchInput")?.value || "").trim().toLowerCase();
+  const pCompact = pQuery.replace(/\s+/g, "");
+  const rows = CATALOG.filter(x => state.enabledCats.has(x.cat) && (state.typeFilter === "ALL" || x.type === state.typeFilter) &&
+    (!pQuery || normObjId(x.id).toLowerCase().includes(pCompact) || x.name.toLowerCase().includes(pQuery) || x.cat.toLowerCase().includes(pQuery)))
     .map(x => {
       const fit = bestSetupForObject(x);
       const evalKey = state.viewMode === "soloA" ? "A" : (state.viewMode === "soloB" ? "B" : (fit.key === "B" ? "B" : "A"));
@@ -1954,6 +2109,10 @@ function applyLang(lang) {
   });
   document.querySelectorAll("[data-i18n]").forEach(el => { const v = t(el.dataset.i18n); if (v) el.textContent = v; });
   document.getElementById("searchInput").placeholder = t("search_ph");
+  const pInp = document.getElementById("plannerSearchInput");
+  if (pInp) pInp.placeholder = t("planner_search_ph");
+  const pBtn = document.getElementById("plannerSearchBtn");
+  if (pBtn) pBtn.textContent = t("btn_search");
   const sp = document.getElementById("seeingPresetSelect");
   if (sp) {
     sp.options[0].text = t("seeing_opt_auto");
@@ -2146,6 +2305,64 @@ function init() {
   document.getElementById("searchBtn").addEventListener("click", doSearch);
   document.getElementById("searchInput").addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
 
+  const pInput = document.getElementById("plannerSearchInput");
+  const pDD = document.getElementById("plannerSearchDropdown");
+  const updatePlannerDropdown = () => {
+    if (!pInput || !pDD) return;
+    const q = pInput.value.trim().toLowerCase();
+    if (!q) { pDD.classList.add("hidden"); return; }
+    const qCompact = q.replace(/\s+/g, "");
+    const matches = CATALOG.filter(o =>
+      normObjId(o.id).toLowerCase().includes(qCompact) ||
+      o.name.toLowerCase().includes(q) ||
+      o.cat.toLowerCase().includes(q)
+    ).slice(0, 8);
+    let html = matches.map(o => `
+      <div class="pdd-item flex items-center justify-between gap-2 px-3.5 py-2 cursor-pointer hover:bg-gsurf2 transition-colors" data-id="${escHtml(o.id)}">
+        <div class="min-w-0 truncate">
+          <span class="font-mono text-xs font-medium text-gtext">${escHtml(o.id)}</span>
+          <span class="text-[11px] text-gmuted ml-1.5">${escHtml(o.name)}</span>
+        </div>
+        <span class="font-mono text-[10.5px] text-gmuted whitespace-nowrap">${escHtml(o.cat)}</span>
+      </div>
+    `).join("");
+    html += `
+      <div class="pdd-item flex items-center justify-between gap-2 px-3.5 py-2 cursor-pointer hover:bg-gsurf2 transition-colors" data-live="1">
+        <span class="font-mono text-xs text-gblue truncate">SIMBAD: "${escHtml(pInput.value.trim())}"</span>
+        <span class="font-mono text-[10.5px] text-gmuted">↵</span>
+      </div>
+    `;
+    pDD.innerHTML = html;
+    pDD.classList.remove("hidden");
+    pDD.querySelectorAll(".pdd-item").forEach(item => {
+      item.addEventListener("click", async () => {
+        pDD.classList.add("hidden");
+        if (item.dataset.live) {
+          const resolved = await resolveTargetByQuery(pInput.value, `"${pInput.value.trim()}" not found.`);
+          if (resolved) { selectTarget(resolved); if (window.innerWidth < 1024) setMobileTab("sim"); }
+        } else {
+          const found = CATALOG.find(o => o.id === item.dataset.id);
+          if (found) { selectTarget(found); if (window.innerWidth < 1024) setMobileTab("sim"); }
+        }
+      });
+    });
+  };
+  const doPlannerSearch = async () => {
+    if (!pInput || !pDD) return;
+    pDD.classList.add("hidden");
+    const q = pInput.value.trim(); if (!q) return;
+    const hit = CATALOG.find(o => normObjId(o.id) === normObjId(q) || o.name.toLowerCase().includes(q.toLowerCase()));
+    if (hit) { selectTarget(hit); if (window.innerWidth < 1024) setMobileTab("sim"); return; }
+    const resolved = await resolveTargetByQuery(q, `"${q}" not found.`);
+    if (resolved) { selectTarget(resolved); if (window.innerWidth < 1024) setMobileTab("sim"); }
+  };
+  if (pInput) {
+    pInput.addEventListener("input", () => { updatePlannerDropdown(); renderTargetAndPlanner(); });
+    pInput.addEventListener("keydown", e => { if (e.key === "Enter") doPlannerSearch(); });
+  }
+  document.getElementById("plannerSearchBtn").addEventListener("click", doPlannerSearch);
+  document.addEventListener("click", e => { if (!e.target.closest("#plannerSearchWrap")) pDD?.classList.add("hidden"); });
+
   // Planner controls
   renderMonthChips();
   document.getElementById("monthsAllBtn").addEventListener("click", () => {
@@ -2305,6 +2522,24 @@ function init() {
   document.getElementById("resetViewBtn").addEventListener("click", () => { centerOnTarget(); renderCombined(); fetchCombined(true); });
   document.getElementById("toggleReticleBtn").addEventListener("click", () => { state.showReticle = !state.showReticle; updateAll(false); });
   document.getElementById("toggleObjLabel").addEventListener("change", e => { applyObjLabelPref(e.target.checked); renderCombined(); });
+  document.getElementById("setDefaultTargetBtn").addEventListener("click", () => {
+    if (isSavedDefaultTarget(state.target)) {
+      sDel(STORAGE_DEFAULT_TARGET);
+      showToast(t("tgt_reset_msg"));
+    } else {
+      saveDefaultTarget(state.target);
+      showToast(`${state.target.id} ${t("tgt_saved_msg")}`);
+    }
+    renderDefaultTargetBtn();
+  });
+  document.getElementById("copyTargetLinkBtn").addEventListener("click", () => {
+    const setupRaw = getHashParam("setup");
+    const hashParts = [];
+    if (setupRaw) hashParts.push(`setup=${setupRaw}`);
+    hashParts.push(`target=${encodeURIComponent(state.target.id)}`);
+    const url = `${location.origin}${location.pathname}#${hashParts.join("&")}`;
+    navigator.clipboard?.writeText(url).then(() => showToast(t("tgt_link_copied"))).catch(() => showToast(url));
+  });
   document.getElementById("fullscreenMapBtn").addEventListener("click", () => applyMapFullscreen(!state.mapFullscreen));
   document.getElementById("stretchRange").addEventListener("input", e => { state.stretch = parseFloat(e.target.value); document.getElementById("stretchVal").textContent = `${state.stretch.toFixed(2)}×`; updateAll(false); });
   window.addEventListener("resize", () => { renderCombined(); if (state.compareEnabled) drawPsf(); });
@@ -2315,9 +2550,12 @@ window.addEventListener("load", () => {
   if (sGet(STORAGE_NIGHT) === "1") { state.nightMode = true; document.documentElement.classList.add("night-mode"); }
   if (sGet(STORAGE_OBJLABEL) === "0") applyObjLabelPref(false);
   let hasSaved = false;
-  if (location.hash.startsWith("#setup=")) {
+  const setupRaw = getHashParam("setup");
+  if (setupRaw) {
     try {
-      const p = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(7)))));
+      let decoded;
+      try { decoded = atob(setupRaw); } catch { decoded = atob(decodeURIComponent(setupRaw)); }
+      const p = JSON.parse(decodeURIComponent(escape(decoded)));
       if (p.A && p.B) { state.setups.A = p.A; state.setups.B = p.B; state.compareEnabled = !!p.c; hasSaved = true; }
     } catch {}
   }
@@ -2327,9 +2565,20 @@ window.addEventListener("load", () => {
       if (saved?.setups?.A) { state.setups = saved.setups; state.compareEnabled = !!saved.compareEnabled; hasSaved = true; }
     } catch {}
   }
+  const urlTargetParam = getUrlTargetParam();
+  const urlLocalMatch = urlTargetParam
+    ? CATALOG.find(o => normObjId(o.id) === normObjId(urlTargetParam) || o.name.toLowerCase() === urlTargetParam.toLowerCase())
+    : null;
+  const initialTarget = urlLocalMatch || loadSavedDefaultTarget() || DEFAULT_TARGET;
   applyLang(sGet(STORAGE_LANG) || "it");
   applyViewMode(state.compareEnabled ? (sGet(STORAGE_MODE) || "compare") : "soloA");
-  selectTarget(CATALOG[0]);
+  selectTarget(initialTarget);
+  if (urlTargetParam && !urlLocalMatch) {
+    resolveTargetByQuery(urlTargetParam).then(resolved => {
+      if (resolved) selectTarget(resolved);
+      else showToast(`"${urlTargetParam}" ${t("tgt_url_not_found")}`);
+    });
+  }
   if (!hasSaved) openSetupModal(true);
 });
 })();
