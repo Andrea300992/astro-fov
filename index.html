@@ -594,6 +594,7 @@ const I18N = {
     pick_searching: "Riconoscimento oggetto…", pick_title: "Oggetti vicini", pick_center_coords: "Centra su coordinate libere",
     pick_none: "Nessun oggetto catalogato qui", pick_offline: "SIMBAD non raggiungibile",
     pick_centered: "Centrato su", pick_local_tag: "Locale", pick_simbad_tag: "SIMBAD", pick_free_name: "Coordinate libere",
+    plan_selected: "Selezionato", plan_filtered_out: "Fuori filtri", plan_below_min: "Sotto min.",
     plan_heading: "Pianificatore & Oggetti Consigliati", plan_site: "Sito osservativo", plan_lat: "Latitudine (° N)", plan_lon: "Longitudine (° E)", plan_gps: "Usa GPS", plan_months: "Mesi:", months_all: "Tutti", months_cur: "Solo mese corr.", plan_minalt: "Altezza min.", plan_type: "Tipologia",
     th_obj: "Oggetto", th_cat: "Catalogo", th_type: "Tipo", th_size: "Dim.", th_alt: "Alt. Max", th_hrs: "Ore > min", th_tr: "Transito", th_snr: "Stima SNR",
     cfg_setup_a: "Setup Principale (A)", cfg_setup_b: "Setup di Confronto (B)", cfg_scope_lbl: "Telescopio / Obiettivo (per brand)", cfg_cam_lbl: "Camera / Sensore (per brand)",
@@ -617,6 +618,7 @@ const I18N = {
     pick_searching: "Identifying object…", pick_title: "Nearby objects", pick_center_coords: "Center on free coordinates",
     pick_none: "No cataloged object here", pick_offline: "SIMBAD unreachable",
     pick_centered: "Centered on", pick_local_tag: "Local", pick_simbad_tag: "SIMBAD", pick_free_name: "Free coordinates",
+    plan_selected: "Selected", plan_filtered_out: "Outside filters", plan_below_min: "Below min.",
     plan_heading: "Night Planner & Recommended Targets", plan_site: "Observing site", plan_lat: "Latitude (° N)", plan_lon: "Longitude (° E)", plan_gps: "Use GPS", plan_months: "Months:", months_all: "All", months_cur: "Current month", plan_minalt: "Min. altitude", plan_type: "Object type",
     th_obj: "Target", th_cat: "Catalog", th_type: "Type", th_size: "Size", th_alt: "Max Alt.", th_hrs: "Hrs > min", th_tr: "Transit", th_snr: "Est. SNR",
     cfg_setup_a: "Primary Setup (A)", cfg_setup_b: "Comparison Setup (B)", cfg_scope_lbl: "Telescope / Lens (by brand)", cfg_cam_lbl: "Camera / Sensor (by brand)",
@@ -1155,6 +1157,44 @@ function renderCombined() {
       ctx.filter = "none";
     }
   }
+  const formatTargetMapLabel = obj => {
+    const id = String(obj.id || "").trim();
+    const nm = String(obj.name || "").trim();
+    const isGeneric = !nm || nm === "SIMBAD DSO" || /· SIMBAD$/.test(nm) || nm === t("pick_free_name") || normObjId(nm) === normObjId(id);
+    if (isGeneric) return id;
+    const shortNm = nm.length > 26 ? nm.slice(0, 25).trimEnd() + "…" : nm;
+    return `${id} · ${shortNm}`;
+  };
+  const drawMapPill = (label, cx, yTop, textCol, borderCol, dprScale) => {
+    if (!label) return;
+    ctx.save();
+    ctx.font = `500 ${10.5 * dprScale}px 'JetBrains Mono', monospace`;
+    const padX = 7 * dprScale, pillH = 19 * dprScale;
+    const tw = ctx.measureText(label).width;
+    const pillW = tw + padX * 2;
+    const minX = 8 * dprScale, maxX = cw - 8 * dprScale - pillW;
+    const x = Math.max(minX, Math.min(maxX, cx - pillW / 2));
+    const y = Math.max(8 * dprScale, Math.min(ch - 38 * dprScale - pillH, yTop));
+    const rad = pillH / 2;
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + pillW - rad, y);
+    ctx.arc(x + pillW - rad, y + rad, rad, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(x + rad, y + pillH);
+    ctx.arc(x + rad, y + rad, rad, Math.PI / 2, Math.PI * 1.5);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(19, 19, 20, 0.84)";
+    ctx.fill();
+    ctx.strokeStyle = borderCol;
+    ctx.lineWidth = 1 * dprScale;
+    ctx.stroke();
+    ctx.fillStyle = textCol;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, x + pillW / 2, y + pillH / 2 + 0.5 * dprScale);
+    ctx.restore();
+  };
+
   const tPos = skyToTan(state.target.ra, state.target.dec, state.viewRa, state.viewDec, state.combinedFovDeg, cw);
   if (state.showReticle && tPos) {
     const tx = cw / 2 + tPos.dx, ty = ch / 2 + tPos.dy;
@@ -1179,6 +1219,17 @@ function renderCombined() {
       ctx.font = `500 ${11 * dpr}px 'JetBrains Mono', monospace`; ctx.fillStyle = "#fdd663";
       ctx.fillText(`${state.setups.B.cam.short} (${fmtFov(mB.fovW, mB.fovH)})`, tx - wB / 2 + 5 * dpr, ty - hB / 2 - 5 * dpr);
     }
+    // Target name pill positioned cleanly around the green dashed ellipse
+    const inView = (tx + rx > 0 && tx - rx < cw && ty + ry > 0 && ty - ry < ch);
+    if (inView) {
+      const pillH = 19 * dpr, gap = 7 * dpr;
+      let labelY = ty + ry + gap;
+      if (labelY + pillH > ch - 38 * dpr) {
+        const aboveY = ty - ry - pillH - gap;
+        labelY = aboveY >= 10 * dpr ? aboveY : Math.max(10 * dpr, ch - 38 * dpr - pillH);
+      }
+      drawMapPill(formatTargetMapLabel(state.target), tx, labelY, "#81c995", "rgba(129,201,149,0.58)", dpr);
+    }
   }
   if (state.pickMarker) {
     const pPos = skyToTan(state.pickMarker.ra, state.pickMarker.dec, state.viewRa, state.viewDec, state.combinedFovDeg, cw);
@@ -1192,6 +1243,10 @@ function renderCombined() {
       ctx.moveTo(px, py - 15 * dpr); ctx.lineTo(px, py - 6 * dpr);
       ctx.moveTo(px, py + 6 * dpr); ctx.lineTo(px, py + 15 * dpr);
       ctx.stroke();
+      if (state.pickMarker.label) {
+        const pyTop = (py + 22 * dpr + 19 * dpr <= ch - 38 * dpr) ? (py + 20 * dpr) : (py - 39 * dpr);
+        drawMapPill(state.pickMarker.label, px, pyTop, "#e3e3e3", "rgba(227,227,227,0.5)", dpr);
+      }
     }
   }
   const fovStr = state.combinedFovDeg >= 1 ? `${state.combinedFovDeg.toFixed(2)}°` : `${(state.combinedFovDeg * 60).toFixed(1)}'`;
@@ -1378,44 +1433,96 @@ function renderTargetAndPlanner() {
     return pick(narrowKey);
   };
 
+  const activeNorm = normObjId(o.id);
   const rows = CATALOG.filter(x => state.enabledCats.has(x.cat) && (state.typeFilter === "ALL" || x.type === state.typeFilter))
     .map(x => {
       const fit = bestSetupForObject(x);
       const evalKey = state.viewMode === "soloA" ? "A" : (state.viewMode === "soloB" ? "B" : (fit.key === "B" ? "B" : "A"));
-      return { x, v: computeNightVis(x), fit, ev: evalSetup(evalKey, x) };
+      return { x, v: computeNightVis(x), fit, ev: evalSetup(evalKey, x), active: normObjId(x.id) === activeNorm, pinned: false };
     })
     .filter(r => r.v.hoursAbove > 0)
     .sort((a, b) => (b.v.hoursAbove * 10 + b.v.maxAlt) - (a.v.hoursAbove * 10 + a.v.maxAlt));
 
-  document.getElementById("countOut").textContent = `${rows.length}`;
-  document.getElementById("targetTableBody").innerHTML = rows.map(({ x, v, fit, ev }) => `
-    <tr data-id="${x.id}" class="cursor-pointer ${x.id === o.id ? "bg-gblue/10" : "hover:bg-gsurf2/60"}">
-      <td class="py-2.5 px-4"><div class="font-mono font-medium">${x.id}</div><div class="text-[11px] text-gmuted">${x.name}</div></td>
-      <td class="py-2.5 px-3 font-mono text-gtext2">${x.cat}</td>
-      <td class="py-2.5 px-3 text-gtext2">${x.type}</td>
-      <td class="py-2.5 px-3 font-mono tabular">${x.size.toFixed(1)}'</td>
-      <td class="py-2.5 px-3 font-mono tabular">${Math.round(v.maxAlt)}°</td>
-      <td class="py-2.5 px-3 font-mono tabular">${v.hoursAbove.toFixed(1)} h${multiM ? `<div class="text-[10px] text-gmuted whitespace-nowrap">${fmtMonthList(v.visMonths)}</div>` : ""}</td>
-      <td class="py-2.5 px-3 font-mono tabular">${v.transitStr}</td>
-      <td class="py-2.5 px-3"><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full whitespace-nowrap ${fit.cls}">${fit.label}</span></td>
-      <td class="py-2.5 px-4 font-mono tabular text-right">${ev.hoursText}</td>
-    </tr>`).join("");
+  const catalogHit = rows.some(r => r.active);
+  const displayRows = [...rows];
+  if (!catalogHit) {
+    const pFit = bestSetupForObject(o);
+    const pEvalKey = state.viewMode === "soloA" ? "A" : (state.viewMode === "soloB" ? "B" : (pFit.key === "B" ? "B" : "A"));
+    displayRows.unshift({ x: o, v: vis, fit: pFit, ev: evalSetup(pEvalKey, o), active: true, pinned: true });
+  }
 
-  document.getElementById("targetMobileList").innerHTML = rows.map(({ x, v, fit, ev }) => `
-    <button type="button" data-id="${x.id}" class="w-full text-left px-4 py-3 space-y-1.5 ${x.id === o.id ? "bg-gblue/10" : ""}">
+  document.getElementById("countOut").textContent = catalogHit ? `${rows.length}` : `${rows.length} (+1)`;
+  const tbody = document.getElementById("targetTableBody");
+  tbody.innerHTML = displayRows.map(({ x, v, fit, ev, active, pinned }) => {
+    const rowCls = active
+      ? "bg-gblue/20 shadow-[inset_3px_0_0_#8ab4f8]"
+      : "hover:bg-gsurf2/60";
+    const statusChip = active
+      ? `<span class="font-mono text-[9.5px] px-1.5 py-0.5 rounded-full bg-gblue/20 text-gblue border border-gblue/40 whitespace-nowrap">● ${escHtml(t("plan_selected"))}</span>`
+      : "";
+    const pinNote = pinned
+      ? `<span class="font-mono text-[9.5px] px-1.5 py-0.5 rounded-full bg-gsurf3 text-gtext2 whitespace-nowrap">${escHtml(v.hoursAbove > 0 ? t("plan_filtered_out") : t("plan_below_min"))}</span>`
+      : "";
+    const altStr = v.maxAlt > -80 ? `${Math.round(v.maxAlt)}°` : "—";
+    const hrsCls = v.hoursAbove > 0 ? "" : "text-gmuted";
+    const moHtml = (multiM && v.visMonths.length > 0) ? `<div class="text-[10px] text-gmuted whitespace-nowrap">${escHtml(fmtMonthList(v.visMonths))}</div>` : "";
+    return `
+    <tr data-id="${escHtml(x.id)}" data-active="${active ? "1" : "0"}" class="cursor-pointer transition-colors ${rowCls}">
+      <td class="py-2.5 px-4">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-mono font-medium text-gtext">${escHtml(x.id)}</span>
+          ${statusChip}${pinNote}
+        </div>
+        <div class="text-[11px] text-gmuted">${escHtml(x.name || "")}</div>
+      </td>
+      <td class="py-2.5 px-3 font-mono text-gtext2">${escHtml(x.cat)}</td>
+      <td class="py-2.5 px-3 text-gtext2">${escHtml(x.type)}</td>
+      <td class="py-2.5 px-3 font-mono tabular">${x.size.toFixed(1)}'</td>
+      <td class="py-2.5 px-3 font-mono tabular">${altStr}</td>
+      <td class="py-2.5 px-3 font-mono tabular ${hrsCls}">${v.hoursAbove.toFixed(1)} h${moHtml}</td>
+      <td class="py-2.5 px-3 font-mono tabular">${escHtml(v.transitStr)}</td>
+      <td class="py-2.5 px-3"><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full whitespace-nowrap ${fit.cls}">${escHtml(fit.label)}</span></td>
+      <td class="py-2.5 px-4 font-mono tabular text-right">${escHtml(ev.hoursText)}</td>
+    </tr>`;
+  }).join("");
+
+  const activeRow = tbody.querySelector("tr[data-active='1']");
+  const tableWrap = tbody.closest(".overflow-y-auto");
+  if (activeRow && tableWrap && tableWrap.clientHeight > 0) {
+    const headH = (tbody.parentElement?.querySelector("thead")?.offsetHeight) || 36;
+    const wRect = tableWrap.getBoundingClientRect();
+    const rRect = activeRow.getBoundingClientRect();
+    if (rRect.top < wRect.top + headH) {
+      tableWrap.scrollTop += (rRect.top - (wRect.top + headH)) - 6;
+    } else if (rRect.bottom > wRect.bottom) {
+      tableWrap.scrollTop += (rRect.bottom - wRect.bottom) + 6;
+    }
+  }
+
+  document.getElementById("targetMobileList").innerHTML = displayRows.map(({ x, v, fit, ev, active, pinned }) => {
+    const mCls = active ? "bg-gblue/20 shadow-[inset_3px_0_0_#8ab4f8]" : "";
+    const altStr = v.maxAlt > -80 ? `${Math.round(v.maxAlt)}°` : "—";
+    const statusChip = active
+      ? `<span class="font-mono text-[9.5px] px-1.5 py-0.5 rounded-full bg-gblue/20 text-gblue border border-gblue/40 shrink-0">●</span>`
+      : "";
+    const pinTag = pinned ? ` · ${escHtml(v.hoursAbove > 0 ? t("plan_filtered_out") : t("plan_below_min"))}` : "";
+    return `
+    <button type="button" data-id="${escHtml(x.id)}" data-active="${active ? "1" : "0"}" class="w-full text-left px-4 py-3 space-y-1.5 ${mCls}">
       <div class="flex items-start justify-between gap-2">
-        <div class="font-mono text-xs font-medium truncate">${x.id} · ${x.name}</div>
-        <span class="font-mono text-[10.5px] px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 ${fit.cls}">${fit.label}</span>
+        <div class="flex items-center gap-1.5 min-w-0">${statusChip}<span class="font-mono text-xs font-medium truncate">${escHtml(x.id)} · ${escHtml(x.name || "")}</span></div>
+        <span class="font-mono text-[10.5px] px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 ${fit.cls}">${escHtml(fit.label)}</span>
       </div>
       <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-gmuted tabular">
-        <span>Max ${Math.round(v.maxAlt)}° (${v.hoursAbove.toFixed(1)}h) · Tr ${v.transitStr} · ${x.size.toFixed(1)}'${multiM ? ` · ${fmtMonthList(v.visMonths)}` : ""}</span>
-        <span class="text-gtext shrink-0">${ev.hoursText}</span>
+        <span>Max ${altStr} (${v.hoursAbove.toFixed(1)}h) · Tr ${escHtml(v.transitStr)} · ${x.size.toFixed(1)}'${(multiM && v.visMonths.length > 0) ? ` · ${escHtml(fmtMonthList(v.visMonths))}` : ""}${pinTag}</span>
+        <span class="text-gtext shrink-0">${escHtml(ev.hoursText)}</span>
       </div>
-    </button>`).join("");
+    </button>`;
+  }).join("");
 
   document.querySelectorAll("#targetTableBody tr[data-id], #targetMobileList button[data-id]").forEach(el => {
     el.addEventListener("click", () => {
-      const found = CATALOG.find(c => c.id === el.dataset.id);
+      const idNorm = normObjId(el.dataset.id);
+      const found = CATALOG.find(c => normObjId(c.id) === idNorm) || (normObjId(state.target.id) === idNorm ? state.target : null);
       if (found) { selectTarget(found); if (window.innerWidth < 1024) setMobileTab("sim"); }
     });
   });
@@ -1443,7 +1550,13 @@ function updateAll(refetch = false) {
 }
 
 function selectTarget(obj, opts = {}) {
-  const { keepZoom = false, keepCombinedImg = false } = opts;
+  const { keepZoom = false, keepCombinedImg = false, keepPopup = false } = opts;
+  if (!keepPopup) {
+    if (pickAbort) { pickAbort.abort(); pickAbort = null; }
+    state.pickMarker = null;
+    const pop = document.getElementById("mapPickPopup");
+    if (pop) pop.classList.add("hidden");
+  }
   state.target = obj;
   state.viewRa = obj.ra;
   state.viewDec = Math.max(-89.5, Math.min(89.5, obj.dec));
@@ -1481,7 +1594,7 @@ function makeFreeCoordTarget(ra, dec) {
 
 async function querySimbadCone(ra, dec, radiusDeg, signal) {
   const dsoTypes = "'PN','PN?','pA*','Pr*','G','SyG','Sy1','Sy2','LIN','SBG','GiG','GiC','BiC','EmG','rG','IG','PaG','LSB','bCG','AGN','QSO','BLL','LeG','PoG','ClG','GrG','SCG','HII','SNR','SNR?','ISM','sh','Bub','EmO','Neb','HH','RNe','RfN','DNe','Cld','MoC','CGb','glb','DN','cor','OpC','GlC','Cl*','As*','BCl','OCl','GCl'";
-  const adql = `SELECT TOP 25 main_id, ra, dec, otype, galdim_majaxis, galdim_minaxis, nbref, DISTANCE(POINT('ICRS', ra, dec), POINT('ICRS', ${ra.toFixed(5)}, ${dec.toFixed(5)})) AS dist FROM basic WHERE 1=CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', ${ra.toFixed(5)}, ${dec.toFixed(5)}, ${radiusDeg.toFixed(4)})) AND otype IN (${dsoTypes}) ORDER BY dist ASC`;
+  const adql = `SELECT TOP 25 oid, main_id, ra, dec, otype, galdim_majaxis, galdim_minaxis, nbref, DISTANCE(POINT('ICRS', ra, dec), POINT('ICRS', ${ra.toFixed(5)}, ${dec.toFixed(5)})) AS dist FROM basic WHERE 1=CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', ${ra.toFixed(5)}, ${dec.toFixed(5)}, ${radiusDeg.toFixed(4)})) AND otype IN (${dsoTypes}) ORDER BY dist ASC`;
   const url = `https://simbad.cds.unistra.fr/simbad/sim-tap/sync?request=doQuery&lang=adql&format=json&query=${encodeURIComponent(adql)}`;
   const resp = await fetch(url, { signal });
   if (!resp.ok) throw new Error("TAP HTTP " + resp.status);
@@ -1490,6 +1603,7 @@ async function querySimbadCone(ra, dec, radiusDeg, signal) {
   const col = {};
   json.metadata.forEach((m, i) => { col[String(m.name || "").toLowerCase()] = i; });
   return json.data.map(row => {
+    const oidVal = col.oid !== undefined ? Number(row[col.oid]) : NaN;
     const rawId = row[col.main_id];
     const id = cleanSimbadId(rawId);
     const oRa = Number(row[col.ra]);
@@ -1514,6 +1628,7 @@ async function querySimbadCone(ra, dec, radiusDeg, signal) {
         ? `Identified via SIMBAD cone search (type: ${otype || "n/a"}, refs: ${nbref}).`
         : `Identificato via SIMBAD cone search (tipo: ${otype || "n/d"}, ref: ${nbref}).`,
       dist: isFinite(dist) ? dist : angDistDeg(ra, dec, oRa, oDec),
+      oid: isFinite(oidVal) ? oidVal : null,
       nbref,
       src: "simbad"
     };
@@ -1561,6 +1676,7 @@ function renderPickPopup(candidates, ra, dec, statusMsg) {
       closeMapPickPopup();
       selectTarget(cand, { keepZoom: true, keepCombinedImg: true });
       showToast(`${t("pick_centered")} ${cand.id}`);
+      if (cand.src === "simbad") enrichSimbadCommonName(cand);
     });
   });
   const fb = body.querySelector("button[data-pick-free]");
@@ -1574,13 +1690,42 @@ function renderPickPopup(candidates, ra, dec, statusMsg) {
   }
 }
 
+async function enrichSimbadCommonName(obj) {
+  if (!obj || obj.src !== "simbad" || !Number.isFinite(obj.oid)) return;
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), 3500);
+  try {
+    const adql = `SELECT TOP 5 id FROM ident WHERE oidref = ${Math.round(obj.oid)} AND id LIKE 'NAME %'`;
+    const url = `https://simbad.cds.unistra.fr/simbad/sim-tap/sync?request=doQuery&lang=adql&format=json&query=${encodeURIComponent(adql)}`;
+    const resp = await fetch(url, { signal: ctrl.signal });
+    if (!resp.ok) return;
+    const json = await resp.json();
+    if (!json || !Array.isArray(json.data) || !json.data.length) return;
+    const names = json.data
+      .map(r => cleanSimbadId(r[0]))
+      .filter(n => n && normObjId(n) !== normObjId(obj.id))
+      .sort((a, b) => a.length - b.length);
+    if (!names.length) return;
+    obj.name = names[0];
+    if (normObjId(state.target.id) === normObjId(obj.id)) {
+      state.target.name = names[0];
+      renderTargetAndPlanner();
+      renderCombined();
+    }
+  } catch {
+    // Keep fallback name quietly if ident lookup fails
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
 async function pickMapPoint(ra, dec) {
   if (pickAbort) { pickAbort.abort(); pickAbort = null; }
   const controller = new AbortController();
   pickAbort = controller;
   const timeoutId = setTimeout(() => controller.abort(), 5500);
 
-  state.pickMarker = { ra, dec };
+  state.pickMarker = { ra, dec, label: t("pick_searching") };
   renderCombined();
 
   const radiusDeg = Math.max(0.04, Math.min(0.45, state.combinedFovDeg * 0.065));
@@ -1641,12 +1786,15 @@ async function pickMapPoint(ra, dec) {
     closeMapPickPopup();
     selectTarget(top[0], { keepZoom: true, keepCombinedImg: true });
     showToast(`${t("pick_centered")} ${top[0].id}${top[0].src === "local" ? " (" + top[0].name + ")" : ""}`);
+    if (top[0].src === "simbad") enrichSimbadCommonName(top[0]);
     return;
   }
 
   // Multiple hits: auto-center top match immediately while keeping popup open to switch easily
-  selectTarget(top[0], { keepZoom: true, keepCombinedImg: true });
+  state.pickMarker = { ra, dec };
+  selectTarget(top[0], { keepZoom: true, keepCombinedImg: true, keepPopup: true });
   renderPickPopup(top, ra, dec, t("pick_title"));
+  if (top[0].src === "simbad") enrichSimbadCommonName(top[0]);
 }
 
 function applyViewMode(mode) {
