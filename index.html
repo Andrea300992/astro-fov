@@ -51,6 +51,26 @@
     html.night-mode { filter: contrast(1.06) brightness(0.92); }
     .astro-check { accent-color: #8ab4f8; width: 16px; height: 16px; cursor: pointer; }
     #combinedWrap { touch-action: none; }
+    html.map-fs-open { overflow: hidden; }
+    #tourCombinedSection.is-fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 65;
+      margin: 0 !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      display: flex !important;
+      flex-direction: column;
+      background-color: #1e1f20;
+    }
+    #tourCombinedSection.is-fullscreen #combinedWrap {
+      flex: 1 1 auto;
+      height: auto !important;
+      min-height: 0;
+    }
+    #tourCombinedSection.is-fullscreen #mapRefRow {
+      display: none !important;
+    }
     @media not all and (min-width: 1024px) {
       body[data-mobile-tab="sim"] #compareSection,
       body[data-mobile-tab="sim"] #tourCombinedSection,
@@ -470,6 +490,11 @@
         <button id="presetCamBBtn" type="button" class="rounded-full bg-gyellow/10 border border-gyellow/30 px-3 py-1 text-xs font-mono text-gyellow">B</button>
         <button id="presetObjBtn" data-i18n="map_zoom_obj" type="button" class="rounded-full bg-gsurf2 border border-gborder/70 px-3 py-1 text-xs font-mono text-gtext2">Zoom Oggetto</button>
         <button id="toggleReticleBtn" data-i18n="map_reticle" type="button" class="rounded-full bg-gblue/15 border border-gblue/40 px-3 py-1 text-xs font-mono text-gblue">Riquadri</button>
+        <button id="fullscreenMapBtn" type="button" aria-pressed="false" title="Schermo intero" aria-label="Schermo intero"
+          class="w-7 h-7 rounded-full inline-flex items-center justify-center bg-gsurf2 hover:bg-gsurf3 border border-gborder/70 text-gtext2 hover:text-gtext transition-colors shrink-0">
+          <svg id="fsIconExpand" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          <svg id="fsIconCollapse" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+        </button>
       </div>
     </div>
     <div id="combinedWrap" class="relative w-full h-[340px] sm:h-[520px] bg-[#0a0a0b] overflow-hidden cursor-grab active:cursor-grabbing select-none">
@@ -498,12 +523,15 @@
         <button id="resetViewBtn" data-i18n="map_center" type="button" class="rounded-full bg-gsurf2 border border-gborder/70 px-3 py-0.5 text-[11px] font-mono text-gtext2">Centra</button>
       </div>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] min-w-0">
-        <span id="legendObj" class="text-ggreen truncate max-w-[340px]" title="">◌ Oggetto</span>
+        <label id="toggleObjLabelWrap" for="toggleObjLabel" class="inline-flex items-center gap-1.5 cursor-pointer select-none min-w-0 max-w-[360px]" title="Mostra o nascondi la pillola verde sulla mappa">
+          <input id="toggleObjLabel" type="checkbox" checked class="w-3.5 h-3.5 accent-[#81c995] cursor-pointer shrink-0">
+          <span id="legendObj" class="text-ggreen truncate" title="">◌ Oggetto</span>
+        </label>
         <span id="legendCamA" class="text-gblue whitespace-nowrap">□ A</span>
         <span id="legendCamB" class="text-gyellow whitespace-nowrap">□ B</span>
       </div>
     </div>
-    <div class="px-4 sm:px-5 py-3.5 border-t border-gborder/70 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+    <div id="mapRefRow" class="px-4 sm:px-5 py-3.5 border-t border-gborder/70 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
       <div id="refLinks" class="flex flex-wrap items-center gap-2"></div>
       <span id="refLinksHint" class="text-[11.5px] text-gmuted"></span>
     </div>
@@ -577,7 +605,8 @@
 const STORAGE_SETUP = "astro_fov_u_setup";
 const STORAGE_MODE  = "astro_fov_u_mode";
 const STORAGE_NIGHT = "astro_fov_u_night";
-const STORAGE_LANG  = "astro_fov_u_lang";
+const STORAGE_LANG     = "astro_fov_u_lang";
+const STORAGE_OBJLABEL = "astro_fov_u_objlabel";
 
 const I18N = {
   it: {
@@ -591,6 +620,7 @@ const I18N = {
     crop_diag_lbl: "Fattore di crop diagonale", crop_used_lbl: "Porzione campo utilizzata",
     map_zoom_obj: "Zoom Oggetto", map_reticle: "Riquadri", map_loading: "Ricarico immagine ad alta risoluzione…", map_center: "Centra",
     map_hint_desktop: "Doppio click: centra", map_hint_mobile: "Tap: centra",
+    map_label_toggle_title: "Mostra o nascondi la pillola verde sulla mappa", map_fs_enter: "Schermo intero", map_fs_exit: "Esci da schermo intero (Esc)",
     pick_searching: "Riconoscimento oggetto…", pick_title: "Oggetti vicini", pick_center_coords: "Centra su coordinate libere",
     pick_none: "Nessun oggetto catalogato qui", pick_offline: "SIMBAD non raggiungibile",
     pick_centered: "Centrato su", pick_local_tag: "Locale", pick_simbad_tag: "SIMBAD", pick_free_name: "Coordinate libere",
@@ -615,6 +645,7 @@ const I18N = {
     crop_diag_lbl: "Diagonal crop factor", crop_used_lbl: "Sensor area used",
     map_zoom_obj: "Zoom Target", map_reticle: "Overlays", map_loading: "Loading high-res sky image…", map_center: "Center",
     map_hint_desktop: "Dbl-click: center", map_hint_mobile: "Tap: center",
+    map_label_toggle_title: "Show or hide the green target pill on the map", map_fs_enter: "Fullscreen", map_fs_exit: "Exit fullscreen (Esc)",
     pick_searching: "Identifying object…", pick_title: "Nearby objects", pick_center_coords: "Center on free coordinates",
     pick_none: "No cataloged object here", pick_offline: "SIMBAD unreachable",
     pick_centered: "Centered on", pick_local_tag: "Local", pick_simbad_tag: "SIMBAD", pick_free_name: "Free coordinates",
@@ -790,7 +821,7 @@ const state = {
   viewRa: CATALOG[0].ra, viewDec: CATALOG[0].dec,
   pickMarker: null,
   pickOffline: false,
-  showReticle: true, stretch: 1.05,
+  showReticle: true, showObjLabel: true, mapFullscreen: false, stretch: 1.05,
   imgCache: new Map(), combinedImg: null, combinedMeta: null
 };
 const singleImgs = { A: null, B: null };
@@ -1140,7 +1171,8 @@ function fetchCombined(imm = false) {
   clearTimeout(combTimer);
   const run = () => {
     const wrap = document.getElementById("combinedWrap"); if (!wrap || !wrap.clientWidth) return;
-    const w = Math.min(1200, Math.max(700, wrap.clientWidth)), h = Math.round(w * (wrap.clientHeight / wrap.clientWidth));
+    const maxW = state.mapFullscreen ? 1400 : 1200;
+    const w = Math.min(maxW, Math.max(700, wrap.clientWidth)), h = Math.round(w * (wrap.clientHeight / wrap.clientWidth));
     const dec = Math.max(-89.5, Math.min(89.5, state.viewDec));
     const ra = ((state.viewRa % 360) + 360) % 360;
     const reqFov = state.combinedFovDeg;
@@ -1236,7 +1268,7 @@ function renderCombined() {
     }
     // Target name pill positioned cleanly around the green dashed ellipse
     const inView = (tx + rx > 0 && tx - rx < cw && ty + ry > 0 && ty - ry < ch);
-    if (inView) {
+    if (state.showObjLabel && inView) {
       const pillH = 19 * dpr, gap = 7 * dpr;
       let labelY = ty + ry + gap;
       if (labelY + pillH > ch - 38 * dpr) {
@@ -1878,6 +1910,40 @@ function renderMonthChips() {
   }
 }
 
+function applyObjLabelPref(on) {
+  state.showObjLabel = !!on;
+  const chk = document.getElementById("toggleObjLabel");
+  if (chk) chk.checked = state.showObjLabel;
+  const leg = document.getElementById("legendObj");
+  if (leg) leg.classList.toggle("opacity-55", !state.showObjLabel);
+  sSet(STORAGE_OBJLABEL, state.showObjLabel ? "1" : "0");
+}
+
+function applyMapFullscreen(on) {
+  state.mapFullscreen = !!on;
+  const sec = document.getElementById("tourCombinedSection");
+  const btn = document.getElementById("fullscreenMapBtn");
+  const icoExp = document.getElementById("fsIconExpand");
+  const icoCol = document.getElementById("fsIconCollapse");
+  if (sec) sec.classList.toggle("is-fullscreen", state.mapFullscreen);
+  document.documentElement.classList.toggle("map-fs-open", state.mapFullscreen);
+  if (btn) {
+    const lbl = state.mapFullscreen ? t("map_fs_exit") : t("map_fs_enter");
+    btn.setAttribute("aria-pressed", state.mapFullscreen ? "true" : "false");
+    btn.setAttribute("aria-label", lbl);
+    btn.title = lbl;
+    btn.classList.toggle("bg-gblue/20", state.mapFullscreen);
+    btn.classList.toggle("border-gblue/45", state.mapFullscreen);
+    btn.classList.toggle("text-gblue", state.mapFullscreen);
+  }
+  if (icoExp) icoExp.classList.toggle("hidden", state.mapFullscreen);
+  if (icoCol) icoCol.classList.toggle("hidden", !state.mapFullscreen);
+  requestAnimationFrame(() => {
+    renderCombined();
+    fetchCombined(true);
+  });
+}
+
 function applyLang(lang) {
   state.lang = lang === "en" ? "en" : "it";
   document.documentElement.lang = state.lang;
@@ -1895,6 +1961,14 @@ function applyLang(lang) {
     sp.options[2].text = t("seeing_opt_avg");
     sp.options[3].text = t("seeing_opt_poor");
     sp.options[4].text = t("seeing_opt_custom");
+  }
+  const lblWrap = document.getElementById("toggleObjLabelWrap");
+  if (lblWrap) lblWrap.title = t("map_label_toggle_title");
+  const fsBtn = document.getElementById("fullscreenMapBtn");
+  if (fsBtn) {
+    const fsLbl = state.mapFullscreen ? t("map_fs_exit") : t("map_fs_enter");
+    fsBtn.title = fsLbl;
+    fsBtn.setAttribute("aria-label", fsLbl);
   }
   renderMonthChips();
   updateAll(false);
@@ -2105,7 +2179,12 @@ function init() {
     pickPop.addEventListener(ev, e => e.stopPropagation());
   });
   document.getElementById("mapPickClose").addEventListener("click", closeMapPickPopup);
-  window.addEventListener("keydown", e => { if (e.key === "Escape") closeMapPickPopup(); });
+  window.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    const pop = document.getElementById("mapPickPopup");
+    if (pop && !pop.classList.contains("hidden")) closeMapPickPopup();
+    else if (state.mapFullscreen) applyMapFullscreen(false);
+  });
 
   const setZoom = f => { state.combinedFovDeg = Math.max(0.05, Math.min(18, f)); renderCombined(); fetchCombined(false); };
   const clientToSky = (clientX, clientY) => {
@@ -2225,6 +2304,8 @@ function init() {
   document.getElementById("presetObjBtn").addEventListener("click", () => { centerOnTarget(); setZoom(Math.max(0.08, (state.target.size / 60) * 3.2)); });
   document.getElementById("resetViewBtn").addEventListener("click", () => { centerOnTarget(); renderCombined(); fetchCombined(true); });
   document.getElementById("toggleReticleBtn").addEventListener("click", () => { state.showReticle = !state.showReticle; updateAll(false); });
+  document.getElementById("toggleObjLabel").addEventListener("change", e => { applyObjLabelPref(e.target.checked); renderCombined(); });
+  document.getElementById("fullscreenMapBtn").addEventListener("click", () => applyMapFullscreen(!state.mapFullscreen));
   document.getElementById("stretchRange").addEventListener("input", e => { state.stretch = parseFloat(e.target.value); document.getElementById("stretchVal").textContent = `${state.stretch.toFixed(2)}×`; updateAll(false); });
   window.addEventListener("resize", () => { renderCombined(); if (state.compareEnabled) drawPsf(); });
 }
@@ -2232,6 +2313,7 @@ function init() {
 window.addEventListener("load", () => {
   init();
   if (sGet(STORAGE_NIGHT) === "1") { state.nightMode = true; document.documentElement.classList.add("night-mode"); }
+  if (sGet(STORAGE_OBJLABEL) === "0") applyObjLabelPref(false);
   let hasSaved = false;
   if (location.hash.startsWith("#setup=")) {
     try {
