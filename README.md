@@ -1,6 +1,7 @@
 # Astro-FOV · Simulatore Campo Inquadrato Universale
 
 Web app single-file (`index.html`) per simulare il campo inquadrato (FOV), confrontare due setup astrofotografici e pianificare riprese deep-sky.
+https://andrea300992.github.io/astro-fov/
 
 ## Funzionalità
 - **Setup universale:** database di telescopi e camere raggruppati per brand, supporto a valori personalizzati, riduttori/barlow e salvataggio automatico nel browser.
