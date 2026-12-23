@@ -497,10 +497,10 @@
         <span id="stretchVal" class="font-mono text-gtext2 tabular">1.05×</span>
         <button id="resetViewBtn" data-i18n="map_center" type="button" class="rounded-full bg-gsurf2 border border-gborder/70 px-3 py-0.5 text-[11px] font-mono text-gtext2">Centra</button>
       </div>
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]">
-        <span id="legendCamA" class="text-gblue">□ A</span>
-        <span id="legendCamB" class="text-gyellow">□ B</span>
-        <span id="legendObj" class="text-ggreen">◌ Oggetto</span>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] min-w-0">
+        <span id="legendObj" class="text-ggreen truncate max-w-[340px]" title="">◌ Oggetto</span>
+        <span id="legendCamA" class="text-gblue whitespace-nowrap">□ A</span>
+        <span id="legendCamB" class="text-gyellow whitespace-nowrap">□ B</span>
       </div>
     </div>
     <div class="px-4 sm:px-5 py-3.5 border-t border-gborder/70 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
@@ -789,6 +789,7 @@ const state = {
   combinedFovDeg: 3.1,
   viewRa: CATALOG[0].ra, viewDec: CATALOG[0].dec,
   pickMarker: null,
+  pickOffline: false,
   showReticle: true, stretch: 1.05,
   imgCache: new Map(), combinedImg: null, combinedMeta: null
 };
@@ -1013,6 +1014,28 @@ function angDistDeg(ra1, dec1, ra2, dec2) {
   const a = sinD * sinD + Math.cos(d1) * Math.cos(d2) * sinR * sinR;
   return 2 * Math.asin(Math.min(1, Math.sqrt(a))) * DEG;
 }
+function formatTargetLabel(obj) {
+  if (!obj) return "";
+  const id = String(obj.id || "").trim();
+  const nm = String(obj.name || "").trim();
+  const isGeneric = !nm || nm === "SIMBAD DSO" || /· SIMBAD$/.test(nm) || nm === t("pick_free_name") || normObjId(nm) === normObjId(id);
+  if (isGeneric) return id;
+  const shortNm = nm.length > 28 ? nm.slice(0, 27).trimEnd() + "…" : nm;
+  return `${id} · ${shortNm}`;
+}
+function renderLegendObj(statusOverride = null) {
+  const el = document.getElementById("legendObj");
+  if (!el) return;
+  if (statusOverride) {
+    el.textContent = `◌ ${statusOverride}`;
+    el.title = statusOverride;
+    return;
+  }
+  const lbl = formatTargetLabel(state.target);
+  const offlineSuffix = state.pickOffline ? " · SIMBAD offline" : "";
+  el.textContent = `◌ ${lbl}${offlineSuffix}`;
+  el.title = `${state.target.id}${state.target.name ? " — " + state.target.name : ""} (RA ${fmtRA(state.target.ra)}, Dec ${fmtDec(state.target.dec)})`;
+}
 function normObjId(id) {
   return String(id || "").toUpperCase().replace(/^NAME\s+/, "").replace(/\s+/g, "");
 }
@@ -1157,14 +1180,6 @@ function renderCombined() {
       ctx.filter = "none";
     }
   }
-  const formatTargetMapLabel = obj => {
-    const id = String(obj.id || "").trim();
-    const nm = String(obj.name || "").trim();
-    const isGeneric = !nm || nm === "SIMBAD DSO" || /· SIMBAD$/.test(nm) || nm === t("pick_free_name") || normObjId(nm) === normObjId(id);
-    if (isGeneric) return id;
-    const shortNm = nm.length > 26 ? nm.slice(0, 25).trimEnd() + "…" : nm;
-    return `${id} · ${shortNm}`;
-  };
   const drawMapPill = (label, cx, yTop, textCol, borderCol, dprScale) => {
     if (!label) return;
     ctx.save();
@@ -1228,7 +1243,7 @@ function renderCombined() {
         const aboveY = ty - ry - pillH - gap;
         labelY = aboveY >= 10 * dpr ? aboveY : Math.max(10 * dpr, ch - 38 * dpr - pillH);
       }
-      drawMapPill(formatTargetMapLabel(state.target), tx, labelY, "#81c995", "rgba(129,201,149,0.58)", dpr);
+      drawMapPill(formatTargetLabel(state.target), tx, labelY, "#81c995", "rgba(129,201,149,0.58)", dpr);
     }
   }
   if (state.pickMarker) {
@@ -1350,6 +1365,7 @@ function renderTargetAndPlanner() {
     ? `${Math.round(vis.maxAlt)}° (${vis.hoursAbove.toFixed(1)}h${multiM ? " · " + mNames[vis.bestMonth] : ""})`
     : "—";
   document.getElementById("tTransit").textContent = vis.transitStr;
+  renderLegendObj();
   const nwOut = document.getElementById("nightWindowOut");
   if (nwOut) {
     const nWord = state.lang === "en" ? "Night" : "Notte";
@@ -1550,7 +1566,8 @@ function updateAll(refetch = false) {
 }
 
 function selectTarget(obj, opts = {}) {
-  const { keepZoom = false, keepCombinedImg = false, keepPopup = false } = opts;
+  const { keepZoom = false, keepCombinedImg = false, keepPopup = false, keepOffline = false } = opts;
+  if (!keepOffline) state.pickOffline = false;
   if (!keepPopup) {
     if (pickAbort) { pickAbort.abort(); pickAbort = null; }
     state.pickMarker = null;
@@ -1576,6 +1593,7 @@ function closeMapPickPopup() {
   state.pickMarker = null;
   const pop = document.getElementById("mapPickPopup");
   if (pop) pop.classList.add("hidden");
+  renderLegendObj();
   renderCombined();
 }
 
@@ -1675,7 +1693,6 @@ function renderPickPopup(candidates, ra, dec, statusMsg) {
       if (!cand) return;
       closeMapPickPopup();
       selectTarget(cand, { keepZoom: true, keepCombinedImg: true });
-      showToast(`${t("pick_centered")} ${cand.id}`);
       if (cand.src === "simbad") enrichSimbadCommonName(cand);
     });
   });
@@ -1685,7 +1702,6 @@ function renderPickPopup(candidates, ra, dec, statusMsg) {
       closeMapPickPopup();
       const ft = makeFreeCoordTarget(ra, dec);
       selectTarget(ft, { keepZoom: true, keepCombinedImg: true });
-      showToast(`${t("pick_centered")} ${ft.id}`);
     });
   }
 }
@@ -1710,6 +1726,7 @@ async function enrichSimbadCommonName(obj) {
     if (normObjId(state.target.id) === normObjId(obj.id)) {
       state.target.name = names[0];
       renderTargetAndPlanner();
+      renderLegendObj();
       renderCombined();
     }
   } catch {
@@ -1725,7 +1742,9 @@ async function pickMapPoint(ra, dec) {
   pickAbort = controller;
   const timeoutId = setTimeout(() => controller.abort(), 5500);
 
+  state.pickOffline = false;
   state.pickMarker = { ra, dec, label: t("pick_searching") };
+  renderLegendObj(t("pick_searching"));
   renderCombined();
 
   const radiusDeg = Math.max(0.04, Math.min(0.45, state.combinedFovDeg * 0.065));
@@ -1740,8 +1759,6 @@ async function pickMapPoint(ra, dec) {
     }
   }
   localHits.sort((a, b) => a.dist - b.dist);
-
-  renderPickPopup(localHits, ra, dec, t("pick_searching"));
 
   // 2. Online SIMBAD TAP cone search
   let simbadHits = [];
@@ -1776,16 +1793,15 @@ async function pickMapPoint(ra, dec) {
 
   if (top.length === 0) {
     closeMapPickPopup();
+    state.pickOffline = offline;
     const ft = makeFreeCoordTarget(ra, dec);
-    selectTarget(ft, { keepZoom: true, keepCombinedImg: true });
-    showToast(`${t("pick_centered")} ${ft.id} · ${offline ? t("pick_offline") : t("pick_none")}`);
+    selectTarget(ft, { keepZoom: true, keepCombinedImg: true, keepOffline: true });
     return;
   }
 
   if (top.length === 1) {
     closeMapPickPopup();
     selectTarget(top[0], { keepZoom: true, keepCombinedImg: true });
-    showToast(`${t("pick_centered")} ${top[0].id}${top[0].src === "local" ? " (" + top[0].name + ")" : ""}`);
     if (top[0].src === "simbad") enrichSimbadCommonName(top[0]);
     return;
   }
