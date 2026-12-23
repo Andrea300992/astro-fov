@@ -475,6 +475,16 @@
     <div id="combinedWrap" class="relative w-full h-[340px] sm:h-[520px] bg-[#0a0a0b] overflow-hidden cursor-grab active:cursor-grabbing select-none">
       <canvas id="canvasCombined" class="w-full h-full block"></canvas>
       <div id="loadCombined" data-i18n="map_loading" class="absolute inset-0 bg-gbg/55 flex items-center justify-center font-mono text-xs text-gtext2 opacity-0 pointer-events-none transition-opacity">Caricamento…</div>
+      <div id="mapPickPopup" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 w-[min(360px,calc(100%-24px))] rounded-2xl bg-gsurf/95 backdrop-blur-md border border-gborder shadow-2xl overflow-hidden text-xs">
+        <div class="px-3.5 py-2.5 border-b border-gborder/70 flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div id="mapPickTitle" class="font-medium text-gtext text-[12px] truncate">Oggetti vicini</div>
+            <div id="mapPickCoords" class="font-mono text-[10.5px] text-gmuted tabular truncate">—</div>
+          </div>
+          <button id="mapPickClose" type="button" aria-label="Close" class="w-6 h-6 rounded-full flex items-center justify-center text-gmuted hover:text-gtext hover:bg-gsurf2 shrink-0">✕</button>
+        </div>
+        <div id="mapPickBody" class="max-h-56 overflow-y-auto divide-y divide-gborder/60"></div>
+      </div>
       <div class="absolute left-3 right-3 bottom-3 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
         <span id="hudFov" class="font-mono text-[10.5px] sm:text-[11px] text-gtext/90 bg-gbg/85 border border-gborder/70 px-2.5 py-1 rounded-full">FOV: —</span>
         <span id="hudCursor" class="font-mono text-[10.5px] sm:text-[11px] text-gtext/90 bg-gbg/85 border border-gborder/70 px-2.5 py-1 rounded-full tabular">RA — · Dec —</span>
@@ -505,7 +515,7 @@
       <h3 data-i18n="plan_heading" class="text-[14px] font-medium text-gtext">Pianificatore &amp; Oggetti Consigliati</h3>
       <span id="countOut" class="font-mono text-[11.5px] text-gmuted tabular">0</span>
     </div>
-    <div class="px-4 sm:px-5 py-4 border-b border-gborder/70 bg-gsurf2/35 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5 items-end">
+    <div class="px-4 sm:px-5 py-4 border-b border-gborder/70 bg-gsurf2/35 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 items-end">
       <div class="space-y-1.5">
         <div class="text-xs text-gmuted" data-i18n="plan_site">Sito osservativo</div>
         <select id="sitePreset" class="w-full rounded-xl bg-gbg border border-gborder px-3 py-1.5 text-xs text-gtext">
@@ -518,7 +528,6 @@
       </div>
       <div class="space-y-1.5"><div class="text-xs text-gmuted" data-i18n="plan_lat">Latitudine (° N)</div><input id="latInput" type="number" step="0.0001" value="38.1656" class="w-full rounded-xl bg-gbg border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
       <div class="space-y-1.5"><div class="flex justify-between text-xs"><span class="text-gmuted" data-i18n="plan_lon">Longitudine (° E)</span><button id="gpsBtn" data-i18n="plan_gps" type="button" class="text-[11px] text-gblue hover:underline">GPS</button></div><input id="lonInput" type="number" step="0.0001" value="-2.3292" class="w-full rounded-xl bg-gbg border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
-      <div class="space-y-1.5"><div class="flex justify-between text-xs"><span class="text-gmuted" data-i18n="plan_date">Data</span><span id="nightWindowOut" class="font-mono text-[11px] text-gtext2"></span></div><input id="dateInput" type="date" class="w-full rounded-xl bg-gbg border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
       <div class="space-y-1.5"><div class="flex justify-between text-xs"><span class="text-gmuted" data-i18n="plan_minalt">Altezza min.</span><span id="minAltVal" class="font-mono text-[11px]">30°</span></div><input id="minAltRange" type="range" min="10" max="70" step="5" value="30" class="w-full"></div>
       <div class="space-y-1.5">
         <div class="text-xs text-gmuted" data-i18n="plan_type">Tipologia</div>
@@ -532,7 +541,12 @@
         </select>
       </div>
     </div>
-    <div id="monthsRow" class="px-4 sm:px-5 py-2.5 border-b border-gborder/70 flex flex-wrap items-center gap-1.5"></div>
+    <div id="monthsBar" class="px-4 sm:px-5 py-2.5 border-b border-gborder/70 flex flex-wrap items-center gap-1.5">
+      <span data-i18n="plan_months" class="text-[11px] text-gmuted mr-1 shrink-0">Mesi:</span>
+      <div id="monthChips" class="flex flex-wrap items-center gap-1.5"></div>
+      <button id="monthsAllBtn" type="button" class="rounded-full border border-gborder/70 bg-gsurf2 hover:bg-gsurf3 px-2.5 py-1 font-mono text-[11px] text-gtext2 transition-colors whitespace-nowrap">Tutti</button>
+      <span id="nightWindowOut" class="font-mono text-[11px] text-gmuted sm:ml-auto whitespace-nowrap"></span>
+    </div>
     <div id="catChips" class="px-4 sm:px-5 py-2.5 border-b border-gborder/70 flex flex-wrap gap-1.5"></div>
     <div id="targetMobileList" class="md:hidden divide-y divide-gborder/60 max-h-[60vh] overflow-y-auto"></div>
     <div class="hidden md:block overflow-x-auto max-h-[420px] overflow-y-auto">
@@ -576,8 +590,11 @@ const I18N = {
     card_suit: "Suitability cielo & campo", card_int: "Integrazione stimata", card_specs_btn: "Specifiche ottiche complete (12)",
     crop_diag_lbl: "Fattore di crop diagonale", crop_used_lbl: "Porzione campo utilizzata",
     map_zoom_obj: "Zoom Oggetto", map_reticle: "Riquadri", map_loading: "Ricarico immagine ad alta risoluzione…", map_center: "Centra",
-    plan_heading: "Pianificatore & Oggetti Consigliati", plan_site: "Sito osservativo", plan_lat: "Latitudine (° N)", plan_lon: "Longitudine (° E)", plan_gps: "Usa GPS", plan_date: "Data", plan_minalt: "Altezza min.", plan_type: "Tipologia",
-    plan_period: "Periodo:", plan_all_months: "Tutti", plan_reset_months: "Reset",
+    map_hint_desktop: "Doppio click: centra", map_hint_mobile: "Tap: centra",
+    pick_searching: "Riconoscimento oggetto…", pick_title: "Oggetti vicini", pick_center_coords: "Centra su coordinate libere",
+    pick_none: "Nessun oggetto catalogato qui", pick_offline: "SIMBAD non raggiungibile",
+    pick_centered: "Centrato su", pick_local_tag: "Locale", pick_simbad_tag: "SIMBAD", pick_free_name: "Coordinate libere",
+    plan_heading: "Pianificatore & Oggetti Consigliati", plan_site: "Sito osservativo", plan_lat: "Latitudine (° N)", plan_lon: "Longitudine (° E)", plan_gps: "Usa GPS", plan_months: "Mesi:", months_all: "Tutti", months_cur: "Solo mese corr.", plan_minalt: "Altezza min.", plan_type: "Tipologia",
     th_obj: "Oggetto", th_cat: "Catalogo", th_type: "Tipo", th_size: "Dim.", th_alt: "Alt. Max", th_hrs: "Ore > min", th_tr: "Transito", th_snr: "Stima SNR",
     cfg_setup_a: "Setup Principale (A)", cfg_setup_b: "Setup di Confronto (B)", cfg_scope_lbl: "Telescopio / Obiettivo (per brand)", cfg_cam_lbl: "Camera / Sensore (per brand)",
     cfg_disp_name: "Nome", cfg_aperture: "Diametro (mm)", cfg_focal: "Focale (mm)", cfg_reducer: "Riduttore / Barlow", cfg_obs: "Ostruzione (%)",
@@ -596,8 +613,11 @@ const I18N = {
     card_suit: "Sky & frame suitability", card_int: "Est. integration", card_specs_btn: "Full optical specs (12)",
     crop_diag_lbl: "Diagonal crop factor", crop_used_lbl: "Sensor area used",
     map_zoom_obj: "Zoom Target", map_reticle: "Overlays", map_loading: "Loading high-res sky image…", map_center: "Center",
-    plan_heading: "Night Planner & Recommended Targets", plan_site: "Observing site", plan_lat: "Latitude (° N)", plan_lon: "Longitude (° E)", plan_gps: "Use GPS", plan_date: "Date", plan_minalt: "Min. altitude", plan_type: "Object type",
-    plan_period: "Period:", plan_all_months: "All", plan_reset_months: "Reset",
+    map_hint_desktop: "Dbl-click: center", map_hint_mobile: "Tap: center",
+    pick_searching: "Identifying object…", pick_title: "Nearby objects", pick_center_coords: "Center on free coordinates",
+    pick_none: "No cataloged object here", pick_offline: "SIMBAD unreachable",
+    pick_centered: "Centered on", pick_local_tag: "Local", pick_simbad_tag: "SIMBAD", pick_free_name: "Free coordinates",
+    plan_heading: "Night Planner & Recommended Targets", plan_site: "Observing site", plan_lat: "Latitude (° N)", plan_lon: "Longitude (° E)", plan_gps: "Use GPS", plan_months: "Months:", months_all: "All", months_cur: "Current month", plan_minalt: "Min. altitude", plan_type: "Object type",
     th_obj: "Target", th_cat: "Catalog", th_type: "Type", th_size: "Size", th_alt: "Max Alt.", th_hrs: "Hrs > min", th_tr: "Transit", th_snr: "Est. SNR",
     cfg_setup_a: "Primary Setup (A)", cfg_setup_b: "Comparison Setup (B)", cfg_scope_lbl: "Telescope / Lens (by brand)", cfg_cam_lbl: "Camera / Sensor (by brand)",
     cfg_disp_name: "Name", cfg_aperture: "Aperture (mm)", cfg_focal: "Focal (mm)", cfg_reducer: "Reducer / Barlow", cfg_obs: "Obstruction (%)",
@@ -691,8 +711,6 @@ const CAMERAS_DB = [
 ];
 
 const CATALOG_CATS = ["NGC", "IC", "Sh2", "LDN", "Abell", "Barnard", "Arp", "Messier"];
-const MONTHS_IT = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
-const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const CATALOG = [
   { id: "NGC 1514", name: "Crystal Ball Nebula", cat: "NGC", type: "Planetaria", ra: 62.32083, dec: 30.77583, size: 2.2, sizeMin: 2.0, mag: 10.9, sb: 23.0, nb: true, note: "Double shell OIII/Hα planetary nebula." },
   { id: "NGC 3587", name: "Owl Nebula", cat: "NGC", type: "Planetaria", ra: 168.7, dec: 55.01917, size: 3.4, sizeMin: 3.3, mag: 9.9, sb: 22.8, nb: true, note: "Round planetary with faint OIII outer halo." },
@@ -762,13 +780,13 @@ const state = {
   targetSnr: 25,
   bin: 1,
   lat: 38.1656, lon: -2.3292,
-  dateStr: new Date().toISOString().slice(0, 10),
-  selectedMonths: new Set([parseInt(new Date().toISOString().slice(5, 7), 10) - 1]),
+  selectedMonths: new Set([new Date().getMonth()]),
   minAlt: 30,
   typeFilter: "ALL",
   enabledCats: new Set(CATALOG_CATS.filter(c => c !== "Messier")),
   combinedFovDeg: 3.1,
-  panRa: 0, panDec: 0,
+  viewRa: CATALOG[0].ra, viewDec: CATALOG[0].dec,
+  pickMarker: null,
   showReticle: true, stretch: 1.05,
   imgCache: new Map(), combinedImg: null, combinedMeta: null
 };
@@ -849,10 +867,32 @@ function sqmToBortle(sqm) {
   return { label: "Bortle 7–9", cls: "text-gred" };
 }
 
-// EPHEMERIS
-function computeNightVis(obj, dateStrOverride = state.dateStr) {
-  const p = (dateStrOverride || state.dateStr).split("-").map(Number);
-  const base = Date.UTC(p[0], p[1] - 1, p[2], 12, 0, 0) - (state.lon / 15) * 3600000;
+// EPHEMERIS (MULTI-MONTH)
+const MONTHS_IT = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const getMonthNames = () => state.lang === "en" ? MONTHS_EN : MONTHS_IT;
+
+function fmtMonthList(indices) {
+  if (!indices || !indices.length) return "—";
+  if (indices.length === 12) return state.lang === "en" ? "All year" : "Tutto l'anno";
+  const names = getMonthNames();
+  const sorted = [...new Set(indices)].sort((a, b) => a - b);
+  const parts = [];
+  let i = 0;
+  while (i < sorted.length) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
+    if (j - i >= 2) parts.push(`${names[sorted[i]]}–${names[sorted[j]]}`);
+    else if (j - i === 1) parts.push(`${names[sorted[i]]}, ${names[sorted[j]]}`);
+    else parts.push(names[sorted[i]]);
+    i = j + 1;
+  }
+  return parts.join(", ");
+}
+
+function computeNightVisForMonth(obj, monthIdx) {
+  const yr = new Date().getFullYear();
+  const base = Date.UTC(yr, monthIdx, 15, 12, 0, 0) - (state.lon / 15) * 3600000;
   let maxAlt = -90, hoursAbove = 0, dark = 0, bestHa = 999, trMs = null;
   for (let i = 0; i < 96; i++) {
     const ms = base + i * 900000, jd = ms / 86400000 + 2440587.5, n = jd - 2451545.0;
@@ -872,88 +912,32 @@ function computeNightVis(obj, dateStrOverride = state.dateStr) {
     }
   }
   const d = trMs ? new Date(trMs) : null;
-  return { maxAlt, hoursAbove, darkHours: dark * 0.25, transitStr: d ? `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}` : "—" };
+  return { month: monthIdx, maxAlt, hoursAbove, darkHours: dark * 0.25, transitStr: d ? `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}` : "—" };
 }
 
-function monthNames() { return state.lang === "en" ? MONTHS_EN : MONTHS_IT; }
-
-function computeMultiMonthVis(obj) {
-  const parts = state.dateStr.split("-").map(Number);
-  const year = parts[0] || new Date().getFullYear();
-  const dateMonth = (parts[1] || 1) - 1;
-  const sel = [...state.selectedMonths].sort((a, b) => a - b);
-  if (sel.length === 0) {
-    const v = computeNightVis(obj, state.dateStr);
-    return { ...v, bestMonthIdx: dateMonth, visMonthIdxs: v.hoursAbove > 0 ? [dateMonth] : [], totalMonths: 1 };
-  }
-  let best = null;
-  const visMonthIdxs = [];
-  for (const m of sel) {
-    const dStr = (sel.length === 1 && m === dateMonth)
-      ? state.dateStr
-      : `${year}-${String(m + 1).padStart(2, "0")}-15`;
-    const v = computeNightVis(obj, dStr);
-    if (v.hoursAbove > 0) visMonthIdxs.push(m);
-    if (!best || v.hoursAbove > best.v.hoursAbove || (v.hoursAbove === best.v.hoursAbove && v.maxAlt > best.v.maxAlt)) {
-      best = { m, v };
+function computeNightVis(obj) {
+  const months = state.selectedMonths.size ? [...state.selectedMonths].sort((a, b) => a - b) : [new Date().getMonth()];
+  let best = null, minDark = Infinity, maxDark = -1;
+  const visMonths = [];
+  for (const m of months) {
+    const r = computeNightVisForMonth(obj, m);
+    if (r.darkHours < minDark) minDark = r.darkHours;
+    if (r.darkHours > maxDark) maxDark = r.darkHours;
+    if (r.hoursAbove > 0) visMonths.push(m);
+    if (!best || r.hoursAbove > best.hoursAbove || (r.hoursAbove === best.hoursAbove && r.maxAlt > best.maxAlt)) {
+      best = r;
     }
   }
-  return { ...best.v, bestMonthIdx: best.m, visMonthIdxs, totalMonths: sel.length };
-}
-
-function renderMonthsBar() {
-  const row = document.getElementById("monthsRow");
-  if (!row) return;
-  const mNames = monthNames();
-  const allOn = state.selectedMonths.size === 12;
-  const chipCls = on => on
-    ? "rounded-full border px-2.5 py-0.5 font-mono text-[11px] bg-gblue/15 border-gblue/45 text-gblue font-medium transition-colors"
-    : "rounded-full border px-2.5 py-0.5 font-mono text-[11px] bg-gbg border-gborder/70 text-gmuted hover:text-gtext transition-colors";
-  row.innerHTML = `<span class="text-[11px] text-gmuted mr-1">${t("plan_period")}</span>`
-    + mNames.map((lbl, idx) => `<button type="button" data-month="${idx}" class="${chipCls(state.selectedMonths.has(idx))}">${lbl}</button>`).join("")
-    + `<span class="h-3.5 w-px bg-gborder/70 mx-1"></span>`
-    + `<button type="button" data-month-act="all" class="${chipCls(allOn)}">${t("plan_all_months")}</button>`
-    + `<button type="button" data-month-act="reset" class="rounded-full border px-2.5 py-0.5 font-mono text-[11px] bg-gbg border-gborder/70 text-gmuted hover:text-gtext transition-colors">${t("plan_reset_months")}</button>`;
-
-  row.querySelectorAll("button[data-month]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const m = parseInt(btn.dataset.month, 10);
-      if (state.selectedMonths.has(m)) {
-        if (state.selectedMonths.size === 1) {
-          showToast(state.lang === "en" ? "Select at least one month." : "Seleziona almeno un mese.");
-          return;
-        }
-        state.selectedMonths.delete(m);
-      } else {
-        state.selectedMonths.add(m);
-      }
-      if (state.selectedMonths.size === 1) {
-        const only = [...state.selectedMonths][0];
-        const yr = parseInt(state.dateStr.split("-")[0], 10) || new Date().getFullYear();
-        const curM = (parseInt(state.dateStr.split("-")[1], 10) || 1) - 1;
-        if (only !== curM) {
-          state.dateStr = `${yr}-${String(only + 1).padStart(2, "0")}-15`;
-          document.getElementById("dateInput").value = state.dateStr;
-        }
-      }
-      renderMonthsBar();
-      renderTargetAndPlanner();
-    });
-  });
-  row.querySelectorAll("button[data-month-act]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      if (btn.dataset.monthAct === "all") {
-        state.selectedMonths = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-      } else {
-        const todayIso = new Date().toISOString().slice(0, 10);
-        state.dateStr = todayIso;
-        document.getElementById("dateInput").value = todayIso;
-        state.selectedMonths = new Set([parseInt(todayIso.slice(5, 7), 10) - 1]);
-      }
-      renderMonthsBar();
-      renderTargetAndPlanner();
-    });
-  });
+  return {
+    maxAlt: best.maxAlt,
+    hoursAbove: best.hoursAbove,
+    darkHours: best.darkHours,
+    transitStr: best.transitStr,
+    bestMonth: best.month,
+    visMonths,
+    minDark: minDark === Infinity ? 0 : minDark,
+    maxDark: maxDark < 0 ? 0 : maxDark
+  };
 }
 
 // SUITABILITY & SNR
@@ -985,6 +969,80 @@ function evalSetup(key, obj) {
   return { m, ratio, status, label, frameNote, hoursText, hoursStatus, subLabel: `Sub ${tSub}s`, rSky, rObj };
 }
 const pillCls = s => s === "ok" ? "bg-ggreen/15 text-ggreen" : (s === "warn" ? "bg-gyellow/15 text-gyellow" : "bg-gred/15 text-gred");
+
+// EXACT GNOMONIC (TAN) PROJECTION & SPHERICAL HELPERS
+function escHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function tanFocalPx(fovWDeg, widthPx) {
+  const clamped = Math.max(0.01, Math.min(89, fovWDeg));
+  return (widthPx / 2) / Math.tan((clamped * RAD) / 2);
+}
+function skyToTan(raDeg, decDeg, ra0Deg, dec0Deg, fovWDeg, widthPx) {
+  const r0 = ra0Deg * RAD, d0 = dec0Deg * RAD;
+  const r = raDeg * RAD, d = decDeg * RAD;
+  const dRa = r - r0;
+  const sinD0 = Math.sin(d0), cosD0 = Math.cos(d0);
+  const sinD = Math.sin(d), cosD = Math.cos(d);
+  const cosC = sinD0 * sinD + cosD0 * cosD * Math.cos(dRa);
+  if (cosC <= 1e-4) return null;
+  const xi = (cosD * Math.sin(dRa)) / cosC;
+  const eta = (cosD0 * sinD - sinD0 * cosD * Math.cos(dRa)) / cosC;
+  const f = tanFocalPx(fovWDeg, widthPx);
+  return { dx: -xi * f, dy: -eta * f, xi, eta, cosC };
+}
+function tanToSky(dxPx, dyPx, ra0Deg, dec0Deg, fovWDeg, widthPx) {
+  const f = tanFocalPx(fovWDeg, widthPx);
+  const xi = -dxPx / f, eta = -dyPx / f;
+  const rho = Math.hypot(xi, eta);
+  if (rho < 1e-12) return { ra: ((ra0Deg % 360) + 360) % 360, dec: dec0Deg };
+  const c = Math.atan(rho);
+  const sinC = Math.sin(c), cosC = Math.cos(c);
+  const d0 = dec0Deg * RAD;
+  const sinD0 = Math.sin(d0), cosD0 = Math.cos(d0);
+  const sinDec = Math.max(-1, Math.min(1, cosC * sinD0 + (eta * sinC * cosD0) / rho));
+  const dec = Math.asin(sinDec) * DEG;
+  const ra = ((ra0Deg + Math.atan2(xi * sinC, rho * cosD0 * cosC - eta * sinD0 * sinC) * DEG) % 360 + 360) % 360;
+  return { ra, dec };
+}
+function angDistDeg(ra1, dec1, ra2, dec2) {
+  const r1 = ra1 * RAD, d1 = dec1 * RAD, r2 = ra2 * RAD, d2 = dec2 * RAD;
+  const sinD = Math.sin((d2 - d1) / 2), sinR = Math.sin((r2 - r1) / 2);
+  const a = sinD * sinD + Math.cos(d1) * Math.cos(d2) * sinR * sinR;
+  return 2 * Math.asin(Math.min(1, Math.sqrt(a))) * DEG;
+}
+function normObjId(id) {
+  return String(id || "").toUpperCase().replace(/^NAME\s+/, "").replace(/\s+/g, "");
+}
+function cleanSimbadId(raw) {
+  return String(raw || "").replace(/^NAME\s+/i, "").replace(/\s+/g, " ").trim();
+}
+function inferCatalogPrefix(id) {
+  const u = id.toUpperCase();
+  if (u.startsWith("NGC")) return "NGC";
+  if (u.startsWith("IC")) return "IC";
+  if (u.startsWith("SH2") || u.startsWith("SH 2")) return "Sh2";
+  if (u.startsWith("LDN")) return "LDN";
+  if (u.startsWith("LBN")) return "LBN";
+  if (u.startsWith("ABELL") || u.startsWith("ACO")) return "Abell";
+  if (u.startsWith("B ") || /^B\d/.test(u) || u.startsWith("BARNARD")) return "Barnard";
+  if (u.startsWith("ARP")) return "Arp";
+  if (u.startsWith("PK")) return "PK";
+  if (/^M\s?\d+/.test(u)) return "Messier";
+  return "SIMBAD";
+}
+function mapSimbadOtype(otype) {
+  const ot = String(otype || "").toUpperCase();
+  if (ot === "PN" || ot === "PN?" || ot === "PA*" || ot === "PR*") return { type: "Planetaria", size: 2.0, sb: 23.0, nb: true };
+  if (["G","SYG","SY1","SY2","LIN","SBG","GIG","GIC","BIC","EMG","RG","IG","PAG","LSB","BCG","AGN","QSO","BLL","LEG","POG","CLG","GRG","SCG"].includes(ot)) {
+    return { type: "Galassia", size: 5.0, sb: 23.0, nb: false };
+  }
+  if (["DNE","CLD","MOC","CGB","GLB","DN","COR"].includes(ot)) return { type: "Oscura", size: 22.0, sb: 24.1, nb: false };
+  if (ot === "RNE" || ot === "RFN") return { type: "Riflessione", size: 12.0, sb: 23.5, nb: false };
+  if (["HII","SNR","SNR?","ISM","SH","BUB","EMO","NEB","HH"].includes(ot)) return { type: "Nebulosa", size: 15.0, sb: 23.1, nb: true };
+  if (["OPC","GLC","CL*","AS*","BCL","OCL","GCL"].includes(ot)) return { type: "Ammasso", size: 10.0, sb: 22.4, nb: false };
+  return { type: "DSO", size: 8.0, sb: 23.2, nb: false };
+}
 
 // HIPS IMAGE LOADER
 const MIRRORS = ["https://alasky.cds.unistra.fr/hips-image-services/hips2fits", "https://alaskybis.cds.unistra.fr/hips-image-services/hips2fits"];
@@ -1058,11 +1116,19 @@ function fetchCombined(imm = false) {
   const run = () => {
     const wrap = document.getElementById("combinedWrap"); if (!wrap || !wrap.clientWidth) return;
     const w = Math.min(1200, Math.max(700, wrap.clientWidth)), h = Math.round(w * (wrap.clientHeight / wrap.clientWidth));
-    const dec = Math.max(-89.5, Math.min(89.5, state.target.dec + state.panDec));
-    const ra = ((state.target.ra + state.panRa / Math.max(0.05, Math.cos(dec * RAD))) % 360 + 360) % 360;
+    const dec = Math.max(-89.5, Math.min(89.5, state.viewDec));
+    const ra = ((state.viewRa % 360) + 360) % 360;
+    const reqFov = state.combinedFovDeg;
+    const reqSurvey = state.survey;
     const l = document.getElementById("loadCombined"); l.classList.remove("opacity-0");
-    loadSky(state.survey, ra, dec, state.combinedFovDeg, w, h)
-      .then(img => { state.combinedImg = img; state.combinedMeta = { fovW: state.combinedFovDeg, panRa: state.panRa, panDec: state.panDec, asp: w / h }; l.classList.add("opacity-0"); renderCombined(); })
+    loadSky(reqSurvey, ra, dec, reqFov, w, h)
+      .then(img => {
+        if (state.survey !== reqSurvey) return;
+        state.combinedImg = img;
+        state.combinedMeta = { ra, dec, fovW: reqFov, asp: w / h };
+        l.classList.add("opacity-0");
+        renderCombined();
+      })
       .catch(() => l.classList.add("opacity-0"));
   };
   imm ? run() : (combTimer = setTimeout(run, 250));
@@ -1073,32 +1139,65 @@ function renderCombined() {
   if (!wrap || !c || !wrap.clientWidth) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   c.width = Math.round(wrap.clientWidth * dpr); c.height = Math.round(wrap.clientHeight * dpr);
-  const ctx = c.getContext("2d"), cw = c.width, ch = c.height, ppd = cw / state.combinedFovDeg;
+  const ctx = c.getContext("2d"), cw = c.width, ch = c.height;
+  const fCur = tanFocalPx(state.combinedFovDeg, cw);
   ctx.fillStyle = "#0a0a0b"; ctx.fillRect(0, 0, cw, ch);
   if (state.combinedImg && state.combinedMeta) {
-    const meta = state.combinedMeta, iw = meta.fovW * ppd, ih = (meta.fovW / meta.asp) * ppd;
-    const cx = cw / 2 + (state.panRa - meta.panRa) * ppd, cy = ch / 2 + (state.panDec - meta.panDec) * ppd;
-    ctx.filter = `brightness(${Math.round(state.stretch * 100)}%) contrast(${Math.round((1 + (state.stretch - 1) * 0.45) * 100)}%)`;
-    ctx.drawImage(state.combinedImg, cx - iw / 2, cy - ih / 2, iw, ih); ctx.filter = "none";
+    const meta = state.combinedMeta;
+    const pos = skyToTan(meta.ra, meta.dec, state.viewRa, state.viewDec, state.combinedFovDeg, cw);
+    if (pos) {
+      const fMeta = tanFocalPx(meta.fovW, cw);
+      const scale = fCur / fMeta;
+      const iw = cw * scale, ih = (cw / meta.asp) * scale;
+      const cx = cw / 2 + pos.dx, cy = ch / 2 + pos.dy;
+      ctx.filter = `brightness(${Math.round(state.stretch * 100)}%) contrast(${Math.round((1 + (state.stretch - 1) * 0.45) * 100)}%)`;
+      ctx.drawImage(state.combinedImg, cx - iw / 2, cy - ih / 2, iw, ih);
+      ctx.filter = "none";
+    }
   }
-  const tx = cw / 2 + state.panRa * ppd, ty = ch / 2 + state.panDec * ppd;
-  if (state.showReticle) {
-    const rx = Math.max(5 * dpr, (state.target.size / 60) * ppd / 2), ry = Math.max(5 * dpr, ((state.target.sizeMin || state.target.size) / 60) * ppd / 2);
-    ctx.strokeStyle = "rgba(129,201,149,0.8)"; ctx.lineWidth = 1.2 * dpr; ctx.setLineDash([5 * dpr, 4 * dpr]);
+  const tPos = skyToTan(state.target.ra, state.target.dec, state.viewRa, state.viewDec, state.combinedFovDeg, cw);
+  if (state.showReticle && tPos) {
+    const tx = cw / 2 + tPos.dx, ty = ch / 2 + tPos.dy;
+    const rx = Math.max(5 * dpr, Math.tan((state.target.size / 120) * RAD) * fCur);
+    const ry = Math.max(5 * dpr, Math.tan(((state.target.sizeMin || state.target.size) / 120) * RAD) * fCur);
+    ctx.strokeStyle = "rgba(129,201,149,0.82)"; ctx.lineWidth = 1.2 * dpr; ctx.setLineDash([5 * dpr, 4 * dpr]);
     ctx.beginPath(); ctx.ellipse(tx, ty, rx, ry, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     // 100% transparent interior FOV frames (stroke only, no fillRect)
     if (state.viewMode !== "soloB") {
-      const mA = metrics("A", 1), wA = mA.fovW * ppd, hA = mA.fovH * ppd;
+      const mA = metrics("A", 1);
+      const wA = 2 * Math.tan((mA.fovW * RAD) / 2) * fCur;
+      const hA = 2 * Math.tan((mA.fovH * RAD) / 2) * fCur;
       ctx.strokeStyle = "#8ab4f8"; ctx.lineWidth = 1.8 * dpr; ctx.strokeRect(tx - wA / 2, ty - hA / 2, wA, hA);
-      ctx.font = `500 ${11 * dpr}px 'JetBrains Mono', monospace`; ctx.fillStyle = "#8ab4f8"; ctx.fillText(`${state.setups.A.cam.short} (${fmtFov(mA.fovW, mA.fovH)})`, tx - wA / 2 + 5 * dpr, ty - hA / 2 - 5 * dpr);
+      ctx.font = `500 ${11 * dpr}px 'JetBrains Mono', monospace`; ctx.fillStyle = "#8ab4f8";
+      ctx.fillText(`${state.setups.A.cam.short} (${fmtFov(mA.fovW, mA.fovH)})`, tx - wA / 2 + 5 * dpr, ty - hA / 2 - 5 * dpr);
     }
     if (state.compareEnabled && state.viewMode !== "soloA") {
-      const mB = metrics("B", 1), wB = mB.fovW * ppd, hB = mB.fovH * ppd;
+      const mB = metrics("B", 1);
+      const wB = 2 * Math.tan((mB.fovW * RAD) / 2) * fCur;
+      const hB = 2 * Math.tan((mB.fovH * RAD) / 2) * fCur;
       ctx.strokeStyle = "#fdd663"; ctx.lineWidth = 1.8 * dpr; ctx.strokeRect(tx - wB / 2, ty - hB / 2, wB, hB);
-      ctx.font = `500 ${11 * dpr}px 'JetBrains Mono', monospace`; ctx.fillStyle = "#fdd663"; ctx.fillText(`${state.setups.B.cam.short} (${fmtFov(mB.fovW, mB.fovH)})`, tx - wB / 2 + 5 * dpr, ty - hB / 2 - 5 * dpr);
+      ctx.font = `500 ${11 * dpr}px 'JetBrains Mono', monospace`; ctx.fillStyle = "#fdd663";
+      ctx.fillText(`${state.setups.B.cam.short} (${fmtFov(mB.fovW, mB.fovH)})`, tx - wB / 2 + 5 * dpr, ty - hB / 2 - 5 * dpr);
     }
   }
-  document.getElementById("hudFov").textContent = `FOV: ${state.combinedFovDeg >= 1 ? state.combinedFovDeg.toFixed(2) + "°" : (state.combinedFovDeg * 60).toFixed(1) + "'"}`;
+  if (state.pickMarker) {
+    const pPos = skyToTan(state.pickMarker.ra, state.pickMarker.dec, state.viewRa, state.viewDec, state.combinedFovDeg, cw);
+    if (pPos) {
+      const px = cw / 2 + pPos.dx, py = ch / 2 + pPos.dy;
+      ctx.strokeStyle = "rgba(227,227,227,0.9)"; ctx.lineWidth = 1.3 * dpr;
+      ctx.beginPath(); ctx.arc(px, py, 9 * dpr, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px - 15 * dpr, py); ctx.lineTo(px - 6 * dpr, py);
+      ctx.moveTo(px + 6 * dpr, py); ctx.lineTo(px + 15 * dpr, py);
+      ctx.moveTo(px, py - 15 * dpr); ctx.lineTo(px, py - 6 * dpr);
+      ctx.moveTo(px, py + 6 * dpr); ctx.lineTo(px, py + 15 * dpr);
+      ctx.stroke();
+    }
+  }
+  const fovStr = state.combinedFovDeg >= 1 ? `${state.combinedFovDeg.toFixed(2)}°` : `${(state.combinedFovDeg * 60).toFixed(1)}'`;
+  const isTouch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  const hint = isTouch ? t("map_hint_mobile") : t("map_hint_desktop");
+  document.getElementById("hudFov").textContent = `FOV: ${fovStr} · ${hint}`;
 }
 
 // UI RENDERING
@@ -1180,8 +1279,7 @@ function renderSkyReadouts() {
 }
 
 function renderTargetAndPlanner() {
-  const o = state.target, vis = computeMultiMonthVis(o);
-  const mNames = monthNames();
+  const o = state.target, vis = computeNightVis(o);
   document.getElementById("tId").textContent = o.id;
   document.getElementById("tName").textContent = o.name;
   document.getElementById("tCat").textContent = o.cat;
@@ -1191,10 +1289,25 @@ function renderTargetAndPlanner() {
   document.getElementById("tDec").textContent = fmtDec(o.dec);
   document.getElementById("tSize").textContent = `${o.size.toFixed(1)}' × ${(o.sizeMin || o.size).toFixed(1)}'`;
   document.getElementById("tMag").textContent = `${o.mag ? o.mag.toFixed(1) : "—"} / ${o.sb.toFixed(1)}`;
+  const mNames = getMonthNames();
+  const multiM = state.selectedMonths.size > 1;
   document.getElementById("tMaxAlt").textContent = vis.maxAlt > -80
-    ? `${Math.round(vis.maxAlt)}° (${vis.hoursAbove.toFixed(1)}h${vis.totalMonths > 1 && vis.hoursAbove > 0 ? " · " + mNames[vis.bestMonthIdx] : ""})`
+    ? `${Math.round(vis.maxAlt)}° (${vis.hoursAbove.toFixed(1)}h${multiM ? " · " + mNames[vis.bestMonth] : ""})`
     : "—";
   document.getElementById("tTransit").textContent = vis.transitStr;
+  const nwOut = document.getElementById("nightWindowOut");
+  if (nwOut) {
+    const nWord = state.lang === "en" ? "Night" : "Notte";
+    const mWord = state.lang === "en" ? "months" : "mesi";
+    const darkLbl = vis.maxDark <= 0
+      ? "—"
+      : (Math.abs(vis.maxDark - vis.minDark) < 0.3
+          ? `~${vis.maxDark.toFixed(1)} h`
+          : `${vis.minDark.toFixed(1)}–${vis.maxDark.toFixed(1)} h`);
+    nwOut.textContent = state.selectedMonths.size === 1
+      ? `${mNames[[...state.selectedMonths][0]]} · ${nWord} ${darkLbl}`
+      : `${state.selectedMonths.size} ${mWord} · ${nWord} ${darkLbl}`;
+  }
 
   const q = encodeURIComponent(o.id), mA = metrics("A", 1);
   document.getElementById("refLinks").innerHTML = `
@@ -1269,60 +1382,36 @@ function renderTargetAndPlanner() {
     .map(x => {
       const fit = bestSetupForObject(x);
       const evalKey = state.viewMode === "soloA" ? "A" : (state.viewMode === "soloB" ? "B" : (fit.key === "B" ? "B" : "A"));
-      return { x, v: computeMultiMonthVis(x), fit, ev: evalSetup(evalKey, x) };
+      return { x, v: computeNightVis(x), fit, ev: evalSetup(evalKey, x) };
     })
     .filter(r => r.v.hoursAbove > 0)
     .sort((a, b) => (b.v.hoursAbove * 10 + b.v.maxAlt) - (a.v.hoursAbove * 10 + a.v.maxAlt));
 
-  const fmtMonthsSub = v => {
-    if (v.totalMonths <= 1 || v.visMonthIdxs.length === 0) return { short: "", full: "" };
-    const full = v.visMonthIdxs.map(i => mNames[i]).join(", ");
-    const short = v.visMonthIdxs.length <= 3
-      ? v.visMonthIdxs.map(i => mNames[i]).join(" · ")
-      : `${mNames[v.bestMonthIdx]} (${v.visMonthIdxs.length}/${v.totalMonths})`;
-    return { short, full };
-  };
-  const moLbl = isEn ? "mo" : "mesi";
-  document.getElementById("countOut").textContent = state.selectedMonths.size > 1
-    ? `${rows.length} · ${state.selectedMonths.size} ${moLbl}`
-    : `${rows.length}`;
-  const nwEl = document.getElementById("nightWindowOut");
-  if (nwEl) {
-    nwEl.textContent = state.selectedMonths.size > 1
-      ? `${state.selectedMonths.size} ${moLbl}`
-      : (rows.length > 0 ? `~${rows[0].v.darkHours.toFixed(1)} h` : "");
-  }
-
-  document.getElementById("targetTableBody").innerHTML = rows.map(({ x, v, fit, ev }) => {
-    const ms = fmtMonthsSub(v);
-    return `
+  document.getElementById("countOut").textContent = `${rows.length}`;
+  document.getElementById("targetTableBody").innerHTML = rows.map(({ x, v, fit, ev }) => `
     <tr data-id="${x.id}" class="cursor-pointer ${x.id === o.id ? "bg-gblue/10" : "hover:bg-gsurf2/60"}">
       <td class="py-2.5 px-4"><div class="font-mono font-medium">${x.id}</div><div class="text-[11px] text-gmuted">${x.name}</div></td>
       <td class="py-2.5 px-3 font-mono text-gtext2">${x.cat}</td>
       <td class="py-2.5 px-3 text-gtext2">${x.type}</td>
       <td class="py-2.5 px-3 font-mono tabular">${x.size.toFixed(1)}'</td>
       <td class="py-2.5 px-3 font-mono tabular">${Math.round(v.maxAlt)}°</td>
-      <td class="py-2.5 px-3 font-mono tabular"${ms.full ? ` title="${ms.full}"` : ""}><div>${v.hoursAbove.toFixed(1)} h</div>${ms.short ? `<div class="text-[10px] text-gblue/90 whitespace-nowrap">${ms.short}</div>` : ""}</td>
+      <td class="py-2.5 px-3 font-mono tabular">${v.hoursAbove.toFixed(1)} h${multiM ? `<div class="text-[10px] text-gmuted whitespace-nowrap">${fmtMonthList(v.visMonths)}</div>` : ""}</td>
       <td class="py-2.5 px-3 font-mono tabular">${v.transitStr}</td>
       <td class="py-2.5 px-3"><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full whitespace-nowrap ${fit.cls}">${fit.label}</span></td>
       <td class="py-2.5 px-4 font-mono tabular text-right">${ev.hoursText}</td>
-    </tr>`;
-  }).join("");
+    </tr>`).join("");
 
-  document.getElementById("targetMobileList").innerHTML = rows.map(({ x, v, fit, ev }) => {
-    const ms = fmtMonthsSub(v);
-    return `
+  document.getElementById("targetMobileList").innerHTML = rows.map(({ x, v, fit, ev }) => `
     <button type="button" data-id="${x.id}" class="w-full text-left px-4 py-3 space-y-1.5 ${x.id === o.id ? "bg-gblue/10" : ""}">
       <div class="flex items-start justify-between gap-2">
         <div class="font-mono text-xs font-medium truncate">${x.id} · ${x.name}</div>
         <span class="font-mono text-[10.5px] px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 ${fit.cls}">${fit.label}</span>
       </div>
       <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-gmuted tabular">
-        <span class="truncate">Max ${Math.round(v.maxAlt)}° (${v.hoursAbove.toFixed(1)}h) · Tr ${v.transitStr} · ${x.size.toFixed(1)}'${ms.short ? ` · ${ms.short}` : ""}</span>
+        <span>Max ${Math.round(v.maxAlt)}° (${v.hoursAbove.toFixed(1)}h) · Tr ${v.transitStr} · ${x.size.toFixed(1)}'${multiM ? ` · ${fmtMonthList(v.visMonths)}` : ""}</span>
         <span class="text-gtext shrink-0">${ev.hoursText}</span>
       </div>
-    </button>`;
-  }).join("");
+    </button>`).join("");
 
   document.querySelectorAll("#targetTableBody tr[data-id], #targetMobileList button[data-id]").forEach(el => {
     el.addEventListener("click", () => {
@@ -1353,12 +1442,211 @@ function updateAll(refetch = false) {
   if (refetch || !state.combinedImg) fetchCombined(true);
 }
 
-function selectTarget(obj) {
-  state.target = obj; state.panRa = 0; state.panDec = 0;
-  singleImgs.A = null; singleImgs.B = null; state.combinedImg = null;
-  const maxFov = state.compareEnabled ? Math.max(metrics("A", 1).fovW, metrics("B", 1).fovW) : metrics("A", 1).fovW;
-  state.combinedFovDeg = Math.max(0.25, Math.min(8, maxFov * 1.45));
+function selectTarget(obj, opts = {}) {
+  const { keepZoom = false, keepCombinedImg = false } = opts;
+  state.target = obj;
+  state.viewRa = obj.ra;
+  state.viewDec = Math.max(-89.5, Math.min(89.5, obj.dec));
+  singleImgs.A = null; singleImgs.B = null;
+  if (!keepCombinedImg) { state.combinedImg = null; state.combinedMeta = null; }
+  if (!keepZoom) {
+    const maxFov = state.compareEnabled ? Math.max(metrics("A", 1).fovW, metrics("B", 1).fovW) : metrics("A", 1).fovW;
+    state.combinedFovDeg = Math.max(0.25, Math.min(8, maxFov * 1.45));
+  }
   updateAll(true);
+}
+
+// MAP CLICK/TAP OBJECT RECOGNITION (LOCAL CATALOG + SIMBAD TAP CONE SEARCH)
+let pickAbort = null;
+function closeMapPickPopup() {
+  if (pickAbort) { pickAbort.abort(); pickAbort = null; }
+  state.pickMarker = null;
+  const pop = document.getElementById("mapPickPopup");
+  if (pop) pop.classList.add("hidden");
+  renderCombined();
+}
+
+function makeFreeCoordTarget(ra, dec) {
+  return {
+    id: `Coord ${ra.toFixed(2)}° ${dec >= 0 ? "+" : ""}${dec.toFixed(2)}°`,
+    name: t("pick_free_name"),
+    cat: "Coord",
+    type: "DSO",
+    ra, dec,
+    size: 10, sizeMin: 10,
+    mag: null, sb: 23.2, nb: false,
+    note: state.lang === "en" ? "Centered from sky map coordinates." : "Coordinate centrate dalla mappa celeste."
+  };
+}
+
+async function querySimbadCone(ra, dec, radiusDeg, signal) {
+  const dsoTypes = "'PN','PN?','pA*','Pr*','G','SyG','Sy1','Sy2','LIN','SBG','GiG','GiC','BiC','EmG','rG','IG','PaG','LSB','bCG','AGN','QSO','BLL','LeG','PoG','ClG','GrG','SCG','HII','SNR','SNR?','ISM','sh','Bub','EmO','Neb','HH','RNe','RfN','DNe','Cld','MoC','CGb','glb','DN','cor','OpC','GlC','Cl*','As*','BCl','OCl','GCl'";
+  const adql = `SELECT TOP 25 main_id, ra, dec, otype, galdim_majaxis, galdim_minaxis, nbref, DISTANCE(POINT('ICRS', ra, dec), POINT('ICRS', ${ra.toFixed(5)}, ${dec.toFixed(5)})) AS dist FROM basic WHERE 1=CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', ${ra.toFixed(5)}, ${dec.toFixed(5)}, ${radiusDeg.toFixed(4)})) AND otype IN (${dsoTypes}) ORDER BY dist ASC`;
+  const url = `https://simbad.cds.unistra.fr/simbad/sim-tap/sync?request=doQuery&lang=adql&format=json&query=${encodeURIComponent(adql)}`;
+  const resp = await fetch(url, { signal });
+  if (!resp.ok) throw new Error("TAP HTTP " + resp.status);
+  const json = await resp.json();
+  if (!json || !Array.isArray(json.data) || !Array.isArray(json.metadata)) return [];
+  const col = {};
+  json.metadata.forEach((m, i) => { col[String(m.name || "").toLowerCase()] = i; });
+  return json.data.map(row => {
+    const rawId = row[col.main_id];
+    const id = cleanSimbadId(rawId);
+    const oRa = Number(row[col.ra]);
+    const oDec = Number(row[col.dec]);
+    const otype = String(row[col.otype] || "");
+    const maj = Number(row[col.galdim_majaxis]);
+    const min = Number(row[col.galdim_minaxis]);
+    const nbref = Number(row[col.nbref]) || 0;
+    const dist = Number(row[col.dist]);
+    const mapped = mapSimbadOtype(otype);
+    const size = (maj > 0 && isFinite(maj)) ? +maj.toFixed(1) : mapped.size;
+    const sizeMin = (min > 0 && isFinite(min)) ? +min.toFixed(1) : size;
+    return {
+      id,
+      name: otype ? `${otype} · SIMBAD` : "SIMBAD DSO",
+      cat: inferCatalogPrefix(id),
+      type: mapped.type,
+      ra: oRa, dec: oDec,
+      size, sizeMin,
+      mag: null, sb: mapped.sb, nb: mapped.nb,
+      note: state.lang === "en"
+        ? `Identified via SIMBAD cone search (type: ${otype || "n/a"}, refs: ${nbref}).`
+        : `Identificato via SIMBAD cone search (tipo: ${otype || "n/d"}, ref: ${nbref}).`,
+      dist: isFinite(dist) ? dist : angDistDeg(ra, dec, oRa, oDec),
+      nbref,
+      src: "simbad"
+    };
+  }).filter(x => x.id && isFinite(x.ra) && isFinite(x.dec));
+}
+
+function renderPickPopup(candidates, ra, dec, statusMsg) {
+  const pop = document.getElementById("mapPickPopup");
+  const title = document.getElementById("mapPickTitle");
+  const coords = document.getElementById("mapPickCoords");
+  const body = document.getElementById("mapPickBody");
+  if (!pop || !body) return;
+  title.textContent = statusMsg || t("pick_title");
+  coords.textContent = `RA ${fmtRA(ra)} · Dec ${fmtDec(dec)}`;
+
+  const listHtml = candidates.map((c, idx) => {
+    const distArcmin = c.dist * 60;
+    const distStr = distArcmin >= 1 ? `${distArcmin.toFixed(1)}'` : `${Math.round(distArcmin * 60)}"`;
+    const tag = c.src === "local" ? t("pick_local_tag") : t("pick_simbad_tag");
+    const tagCls = c.src === "local" ? "text-ggreen bg-ggreen/15" : "text-gblue bg-gblue/15";
+    return `<button type="button" data-pick-idx="${idx}" class="w-full text-left px-3.5 py-2 hover:bg-gsurf2/80 transition-colors flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5">
+          <span class="font-mono font-medium text-gtext truncate">${escHtml(c.id)}</span>
+          <span class="font-mono text-[9.5px] px-1.5 py-0.5 rounded-full shrink-0 ${tagCls}">${escHtml(tag)}</span>
+        </div>
+        <div class="text-[11px] text-gmuted truncate">${escHtml(c.name)} · ${escHtml(c.type)} · ${c.size.toFixed(1)}'</div>
+      </div>
+      <span class="font-mono text-[10.5px] text-gtext2 tabular shrink-0">${distStr}</span>
+    </button>`;
+  }).join("");
+
+  const freeBtn = `<button type="button" data-pick-free="1" class="w-full text-left px-3.5 py-2 hover:bg-gsurf2/80 transition-colors flex items-center justify-between gap-2 text-gtext2">
+    <span class="font-mono text-[11px]">${escHtml(t("pick_center_coords"))}</span>
+    <span class="font-mono text-[10.5px] text-gmuted">↗</span>
+  </button>`;
+
+  body.innerHTML = listHtml + freeBtn;
+  pop.classList.remove("hidden");
+
+  body.querySelectorAll("button[data-pick-idx]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const cand = candidates[parseInt(btn.dataset.pickIdx, 10)];
+      if (!cand) return;
+      closeMapPickPopup();
+      selectTarget(cand, { keepZoom: true, keepCombinedImg: true });
+      showToast(`${t("pick_centered")} ${cand.id}`);
+    });
+  });
+  const fb = body.querySelector("button[data-pick-free]");
+  if (fb) {
+    fb.addEventListener("click", () => {
+      closeMapPickPopup();
+      const ft = makeFreeCoordTarget(ra, dec);
+      selectTarget(ft, { keepZoom: true, keepCombinedImg: true });
+      showToast(`${t("pick_centered")} ${ft.id}`);
+    });
+  }
+}
+
+async function pickMapPoint(ra, dec) {
+  if (pickAbort) { pickAbort.abort(); pickAbort = null; }
+  const controller = new AbortController();
+  pickAbort = controller;
+  const timeoutId = setTimeout(() => controller.abort(), 5500);
+
+  state.pickMarker = { ra, dec };
+  renderCombined();
+
+  const radiusDeg = Math.max(0.04, Math.min(0.45, state.combinedFovDeg * 0.065));
+
+  // 1. Instant local CATALOG matches (within search radius OR inside extended target disk)
+  const localHits = [];
+  for (const obj of CATALOG) {
+    const d = angDistDeg(ra, dec, obj.ra, obj.dec);
+    const objRad = Math.max(radiusDeg, (obj.size / 60) * 0.55);
+    if (d <= objRad) {
+      localHits.push({ ...obj, dist: d, nbref: 500, src: "local" });
+    }
+  }
+  localHits.sort((a, b) => a.dist - b.dist);
+
+  renderPickPopup(localHits, ra, dec, t("pick_searching"));
+
+  // 2. Online SIMBAD TAP cone search
+  let simbadHits = [];
+  let offline = false;
+  try {
+    simbadHits = await querySimbadCone(ra, dec, radiusDeg, controller.signal);
+  } catch (err) {
+    if (controller.signal.aborted && pickAbort !== controller) {
+      clearTimeout(timeoutId);
+      return;
+    }
+    offline = true;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+  if (pickAbort !== controller) return;
+  pickAbort = null;
+
+  // 3. Merge, deduplicate by normalized ID, rank by closeness + prominence
+  const seen = new Set();
+  const merged = [];
+  for (const item of [...localHits, ...simbadHits]) {
+    const key = normObjId(item.id);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const promBoost = item.src === "local" ? 0.28 : 0.18 * Math.min(1, Math.log10(1 + (item.nbref || 0)) / 3);
+    const score = (item.dist / Math.max(0.04, radiusDeg)) - promBoost;
+    merged.push({ ...item, _score: score });
+  }
+  merged.sort((a, b) => a._score - b._score);
+  const top = merged.slice(0, 6);
+
+  if (top.length === 0) {
+    closeMapPickPopup();
+    const ft = makeFreeCoordTarget(ra, dec);
+    selectTarget(ft, { keepZoom: true, keepCombinedImg: true });
+    showToast(`${t("pick_centered")} ${ft.id} · ${offline ? t("pick_offline") : t("pick_none")}`);
+    return;
+  }
+
+  if (top.length === 1) {
+    closeMapPickPopup();
+    selectTarget(top[0], { keepZoom: true, keepCombinedImg: true });
+    showToast(`${t("pick_centered")} ${top[0].id}${top[0].src === "local" ? " (" + top[0].name + ")" : ""}`);
+    return;
+  }
+
+  // Multiple hits: auto-center top match immediately while keeping popup open to switch easily
+  selectTarget(top[0], { keepZoom: true, keepCombinedImg: true });
+  renderPickPopup(top, ra, dec, t("pick_title"));
 }
 
 function applyViewMode(mode) {
@@ -1395,6 +1683,37 @@ function setMobileTab(tab) {
   });
 }
 
+function renderMonthChips() {
+  const box = document.getElementById("monthChips");
+  if (!box) return;
+  const names = getMonthNames();
+  box.innerHTML = names.map((lbl, idx) => {
+    const on = state.selectedMonths.has(idx);
+    const cls = on
+      ? "bg-gblue/15 border-gblue/45 text-gblue font-medium"
+      : "bg-gbg border-gborder/70 text-gmuted hover:text-gtext";
+    return `<button type="button" data-month="${idx}" aria-pressed="${on ? "true" : "false"}" class="rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors ${cls}">${lbl}</button>`;
+  }).join("");
+  box.querySelectorAll("button[data-month]").forEach(b => b.addEventListener("click", () => {
+    const m = parseInt(b.dataset.month, 10);
+    if (state.selectedMonths.has(m)) {
+      if (state.selectedMonths.size === 1) {
+        showToast(state.lang === "en" ? "Select at least one month." : "Seleziona almeno un mese.");
+        return;
+      }
+      state.selectedMonths.delete(m);
+    } else {
+      state.selectedMonths.add(m);
+    }
+    renderMonthChips();
+    renderTargetAndPlanner();
+  }));
+  const allBtn = document.getElementById("monthsAllBtn");
+  if (allBtn) {
+    allBtn.textContent = state.selectedMonths.size === 12 ? t("months_cur") : t("months_all");
+  }
+}
+
 function applyLang(lang) {
   state.lang = lang === "en" ? "en" : "it";
   document.documentElement.lang = state.lang;
@@ -1413,7 +1732,7 @@ function applyLang(lang) {
     sp.options[3].text = t("seeing_opt_poor");
     sp.options[4].text = t("seeing_opt_custom");
   }
-  renderMonthsBar();
+  renderMonthChips();
   updateAll(false);
 }
 
@@ -1590,15 +1909,16 @@ function init() {
   document.getElementById("searchInput").addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
 
   // Planner controls
-  document.getElementById("dateInput").value = state.dateStr;
-  document.getElementById("dateInput").addEventListener("change", e => {
-    if (!e.target.value) return;
-    state.dateStr = e.target.value;
-    state.selectedMonths = new Set([parseInt(e.target.value.slice(5, 7), 10) - 1]);
-    renderMonthsBar();
+  renderMonthChips();
+  document.getElementById("monthsAllBtn").addEventListener("click", () => {
+    if (state.selectedMonths.size === 12) {
+      state.selectedMonths = new Set([new Date().getMonth()]);
+    } else {
+      state.selectedMonths = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    }
+    renderMonthChips();
     renderTargetAndPlanner();
   });
-  renderMonthsBar();
   document.getElementById("sitePreset").addEventListener("change", e => {
     if (e.target.value === "custom") return;
     const [la, lo, sq] = e.target.value.split(",").map(Number);
@@ -1614,32 +1934,81 @@ function init() {
   };
   renderChips();
 
-  // Map Pan, Wheel Zoom & 2-Finger Pinch-to-Zoom
+  // Map Pan, Wheel Zoom, 2-Finger Pinch-to-Zoom, Exact TAN & Click/Tap Object Identification
   const wrap = document.getElementById("combinedWrap");
+  const pickPop = document.getElementById("mapPickPopup");
+  ["mousedown", "mouseup", "dblclick", "click", "touchstart", "touchmove", "touchend", "wheel"].forEach(ev => {
+    pickPop.addEventListener(ev, e => e.stopPropagation());
+  });
+  document.getElementById("mapPickClose").addEventListener("click", closeMapPickPopup);
+  window.addEventListener("keydown", e => { if (e.key === "Escape") closeMapPickPopup(); });
+
   const setZoom = f => { state.combinedFovDeg = Math.max(0.05, Math.min(18, f)); renderCombined(); fetchCombined(false); };
+  const clientToSky = (clientX, clientY) => {
+    const r = wrap.getBoundingClientRect();
+    if (!r.width) return null;
+    const dx = clientX - (r.left + r.width / 2);
+    const dy = clientY - (r.top + r.height / 2);
+    return tanToSky(dx, dy, state.viewRa, state.viewDec, state.combinedFovDeg, r.width);
+  };
+  const centerOnTarget = () => { state.viewRa = state.target.ra; state.viewDec = Math.max(-89.5, Math.min(89.5, state.target.dec)); };
+
   wrap.addEventListener("wheel", e => { e.preventDefault(); setZoom(state.combinedFovDeg * (e.deltaY > 0 ? 1.22 : 0.82)); }, { passive: false });
-  let drag = false, lx = 0, ly = 0, pinchDist = 0, pinchFov = 0, pmx = 0, pmy = 0;
-  wrap.addEventListener("mousedown", e => { drag = true; lx = e.clientX; ly = e.clientY; });
-  window.addEventListener("mouseup", () => { if (drag) { drag = false; fetchCombined(false); } });
+
+  let drag = false, dragMoved = false, dStartX = 0, dStartY = 0, dStartRa = 0, dStartDec = 0;
+  let pinchDist = 0, pinchFov = 0, pStartMx = 0, pStartMy = 0, pStartRa = 0, pStartDec = 0;
+  let tapStartX = 0, tapStartY = 0, tapStartTime = 0, tapMaxMove = 0, hadMultiTouch = false, lastTouchEndMs = 0;
+
+  wrap.addEventListener("mousedown", e => {
+    if (e.button !== 0) return;
+    drag = true; dragMoved = false;
+    dStartX = e.clientX; dStartY = e.clientY;
+    dStartRa = state.viewRa; dStartDec = state.viewDec;
+  });
+  window.addEventListener("mouseup", () => {
+    if (drag) {
+      const didMove = dragMoved;
+      drag = false;
+      if (didMove) fetchCombined(false);
+    }
+  });
   window.addEventListener("mousemove", e => {
     const r = wrap.getBoundingClientRect();
-    if (r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
-      const ppd = r.width / state.combinedFovDeg, dec = state.target.dec + state.panDec - (e.clientY - (r.top + r.height / 2)) / ppd;
-      const ra = ((state.target.ra + (state.panRa - (e.clientX - (r.left + r.width / 2)) / ppd) / Math.max(0.05, Math.cos(dec * RAD))) % 360 + 360) % 360;
-      document.getElementById("hudCursor").textContent = `RA ${fmtRA(ra)} · Dec ${fmtDec(dec)}`;
+    if (drag && r.width) {
+      const dx = e.clientX - dStartX, dy = e.clientY - dStartY;
+      if (Math.hypot(dx, dy) > 4) dragMoved = true;
+      const next = tanToSky(-dx, -dy, dStartRa, dStartDec, state.combinedFovDeg, r.width);
+      state.viewRa = next.ra;
+      state.viewDec = Math.max(-89.5, Math.min(89.5, next.dec));
+      renderCombined();
     }
-    if (!drag || !r.width) return;
-    const ppd = r.width / state.combinedFovDeg;
-    state.panRa += (e.clientX - lx) / ppd; state.panDec += (e.clientY - ly) / ppd; lx = e.clientX; ly = e.clientY; renderCombined();
+    if (r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+      const sc = clientToSky(e.clientX, e.clientY);
+      if (sc) document.getElementById("hudCursor").textContent = `RA ${fmtRA(sc.ra)} · Dec ${fmtDec(sc.dec)}`;
+    }
   });
+  wrap.addEventListener("dblclick", e => {
+    if (Date.now() - lastTouchEndMs < 450) return;
+    e.preventDefault();
+    const sc = clientToSky(e.clientX, e.clientY);
+    if (sc) pickMapPoint(sc.ra, sc.dec);
+  });
+
   wrap.addEventListener("touchstart", e => {
-    if (e.touches.length === 2) {
+    if (e.touches.length >= 2) {
+      hadMultiTouch = true;
       drag = false;
       pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
       pinchFov = state.combinedFovDeg;
-      pmx = (e.touches[0].clientX + e.touches[1].clientX) / 2; pmy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      pStartMx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      pStartMy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      pStartRa = state.viewRa; pStartDec = state.viewDec;
     } else if (e.touches.length === 1) {
-      pinchDist = 0; drag = true; lx = e.touches[0].clientX; ly = e.touches[0].clientY;
+      hadMultiTouch = false;
+      pinchDist = 0; drag = true; dragMoved = false;
+      dStartX = e.touches[0].clientX; dStartY = e.touches[0].clientY;
+      dStartRa = state.viewRa; dStartDec = state.viewDec;
+      tapStartX = dStartX; tapStartY = dStartY; tapStartTime = Date.now(); tapMaxMove = 0;
     }
   }, { passive: false });
   wrap.addEventListener("touchmove", e => {
@@ -1648,24 +2017,49 @@ function init() {
       e.preventDefault();
       const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
       if (d > 5) state.combinedFovDeg = Math.max(0.05, Math.min(18, pinchFov * (pinchDist / d)));
-      const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2, my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-      const ppd = r.width / state.combinedFovDeg;
-      state.panRa += (mx - pmx) / ppd; state.panDec += (my - pmy) / ppd; pmx = mx; pmy = my; renderCombined();
+      const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      const next = tanToSky(-(mx - pStartMx), -(my - pStartMy), pStartRa, pStartDec, state.combinedFovDeg, r.width);
+      state.viewRa = next.ra;
+      state.viewDec = Math.max(-89.5, Math.min(89.5, next.dec));
+      renderCombined();
     } else if (drag && e.touches.length === 1) {
       e.preventDefault();
-      const ppd = r.width / state.combinedFovDeg;
-      state.panRa += (e.touches[0].clientX - lx) / ppd; state.panDec += (e.touches[0].clientY - ly) / ppd; lx = e.touches[0].clientX; ly = e.touches[0].clientY; renderCombined();
+      const dx = e.touches[0].clientX - dStartX, dy = e.touches[0].clientY - dStartY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > tapMaxMove) tapMaxMove = dist;
+      if (dist > 6) {
+        dragMoved = true;
+        const next = tanToSky(-dx, -dy, dStartRa, dStartDec, state.combinedFovDeg, r.width);
+        state.viewRa = next.ra;
+        state.viewDec = Math.max(-89.5, Math.min(89.5, next.dec));
+        renderCombined();
+      }
     }
   }, { passive: false });
-  wrap.addEventListener("touchend", () => { if (drag || pinchDist) { drag = false; pinchDist = 0; fetchCombined(false); } });
+  wrap.addEventListener("touchend", e => {
+    if (e.touches.length > 0) {
+      if (e.touches.length === 1) { drag = false; pinchDist = 0; }
+      return;
+    }
+    const wasTap = !hadMultiTouch && tapMaxMove < 8 && (Date.now() - tapStartTime) < 350;
+    const didMove = dragMoved || pinchDist > 0;
+    drag = false; pinchDist = 0; lastTouchEndMs = Date.now();
+    if (wasTap) {
+      const sc = clientToSky(tapStartX, tapStartY);
+      if (sc) pickMapPoint(sc.ra, sc.dec);
+    } else if (didMove) {
+      fetchCombined(false);
+    }
+  });
 
   document.getElementById("zoomInBtn").addEventListener("click", () => setZoom(state.combinedFovDeg * 0.72));
   document.getElementById("zoomOutBtn").addEventListener("click", () => setZoom(state.combinedFovDeg * 1.38));
-  document.getElementById("presetWideBtn").addEventListener("click", () => { state.panRa = 0; state.panDec = 0; setZoom(Math.max(metrics("A",1).fovW, metrics("B",1).fovW) * 1.6); });
-  document.getElementById("presetCamABtn").addEventListener("click", () => { state.panRa = 0; state.panDec = 0; setZoom(metrics("A",1).fovW * 1.2); });
-  document.getElementById("presetCamBBtn").addEventListener("click", () => { state.panRa = 0; state.panDec = 0; setZoom(metrics("B",1).fovW * 1.2); });
-  document.getElementById("presetObjBtn").addEventListener("click", () => { state.panRa = 0; state.panDec = 0; setZoom(Math.max(0.08, (state.target.size / 60) * 3.2)); });
-  document.getElementById("resetViewBtn").addEventListener("click", () => { state.panRa = 0; state.panDec = 0; renderCombined(); fetchCombined(true); });
+  document.getElementById("presetWideBtn").addEventListener("click", () => { centerOnTarget(); setZoom(Math.max(metrics("A",1).fovW, metrics("B",1).fovW) * 1.6); });
+  document.getElementById("presetCamABtn").addEventListener("click", () => { centerOnTarget(); setZoom(metrics("A",1).fovW * 1.2); });
+  document.getElementById("presetCamBBtn").addEventListener("click", () => { centerOnTarget(); setZoom(metrics("B",1).fovW * 1.2); });
+  document.getElementById("presetObjBtn").addEventListener("click", () => { centerOnTarget(); setZoom(Math.max(0.08, (state.target.size / 60) * 3.2)); });
+  document.getElementById("resetViewBtn").addEventListener("click", () => { centerOnTarget(); renderCombined(); fetchCombined(true); });
   document.getElementById("toggleReticleBtn").addEventListener("click", () => { state.showReticle = !state.showReticle; updateAll(false); });
   document.getElementById("stretchRange").addEventListener("input", e => { state.stretch = parseFloat(e.target.value); document.getElementById("stretchVal").textContent = `${state.stretch.toFixed(2)}×`; updateAll(false); });
   window.addEventListener("resize", () => { renderCombined(); if (state.compareEnabled) drawPsf(); });
