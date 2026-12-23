@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Astro-FOV · Simulatore Campo Inquadrato Universale</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            gbg: '#131314',
+            gsurf: '#1e1f20',
+            gsurf2: '#282a2c',
+            gsurf3: '#333537',
+            gborder: '#3c4043',
+            gtext: '#e3e3e3',
+            gtext2: '#c4c7c5',
+            gmuted: '#8e918f',
+            gblue: '#8ab4f8',
+            gyellow: '#fdd663',
+            ggreen: '#81c995',
+            gred: '#f28b82'
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { background-color: #131314; color: #e3e3e3; overflow-x: hidden; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    input[type="range"] { -webkit-appearance: none; appearance: none; height: 4px; background: #3c4043; border-radius: 9999px; outline: none; cursor: pointer; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 9999px; background: #8ab4f8; border: 2px solid #131314; }
+    input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 9999px; background: #8ab4f8; border: 2px solid #131314; }
+    input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.8); cursor: pointer; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #131314; }
+    ::-webkit-scrollbar-thumb { background: #3c4043; border-radius: 9999px; }
+    #nightFilterOverlay { display: none; position: fixed; inset: 0; z-index: 9999; pointer-events: none; background: #b00000; mix-blend-mode: multiply; }
+    #nightDimOverlay { display: none; position: fixed; inset: 0; z-index: 9998; pointer-events: none; background: rgba(18, 0, 0, 0.24); }
+    html.night-mode #nightFilterOverlay, html.night-mode #nightDimOverlay { display: block; }
+    html.night-mode { filter: contrast(1.06) brightness(0.92); }
+    .astro-check { accent-color: #8ab4f8; width: 16px; height: 16px; cursor: pointer; }
+    #combinedWrap { touch-action: none; }
+    @media not all and (min-width: 1024px) {
+      body[data-mobile-tab="sim"] #compareSection,
+      body[data-mobile-tab="sim"] #tourCombinedSection,
+      body[data-mobile-tab="sim"] #tourPlannerSection { display: none !important; }
+      body[data-mobile-tab="map"] #tourSkyParams,
+      body[data-mobile-tab="map"] #dualGrid,
+      body[data-mobile-tab="map"] #compareSection,
+      body[data-mobile-tab="map"] #tourPlannerSection { display: none !important; }
+      body[data-mobile-tab="analysis"] #tourSkyParams,
+      body[data-mobile-tab="analysis"] #dualGrid,
+      body[data-mobile-tab="analysis"] #tourCombinedSection,
+      body[data-mobile-tab="analysis"] #tourPlannerSection { display: none !important; }
+      body[data-mobile-tab="planner"] #tourSkyParams,
+      body[data-mobile-tab="planner"] #dualGrid,
+      body[data-mobile-tab="planner"] #compareSection,
+      body[data-mobile-tab="planner"] #tourCombinedSection { display: none !important; }
+    }
+  </style>
+</head>
+<body data-mobile-tab="sim" class="bg-gbg text-gtext min-h-screen antialiased selection:bg-gblue/25 selection:text-gtext">
+
+<div id="nightDimOverlay" aria-hidden="true"></div>
+<div id="nightFilterOverlay" aria-hidden="true"></div>
+
+<div id="toastBox" role="status" aria-live="polite"
+  class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] hidden max-w-[92vw] sm:max-w-md rounded-2xl bg-gsurf2 border border-gborder px-4 py-2.5 text-xs text-gtext shadow-2xl"></div>
+
+<!-- SETUP CONFIGURATOR MODAL -->
+<div id="setupModal" class="fixed inset-0 z-[70] hidden bg-[#0a0a0b]/85 backdrop-blur-sm overflow-y-auto" role="dialog" aria-modal="true">
+  <div class="min-h-full flex items-center justify-center p-3 sm:p-6">
+    <div class="w-full max-w-[940px] rounded-3xl bg-gsurf border border-gborder shadow-2xl overflow-hidden my-4">
+      <div class="px-4 sm:px-6 py-4 border-b border-gborder/70 flex items-start justify-between gap-3 bg-gsurf2/40">
+        <div class="space-y-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 id="setupModalTitle" class="text-[16px] sm:text-[18px] font-medium text-gtext">Configura il tuo setup astronomico</h2>
+            <span id="setupModalBadge" class="font-mono text-[10.5px] text-gblue bg-gblue/15 px-2.5 py-0.5 rounded-full">Universale</span>
+          </div>
+          <p id="setupDbCounts" class="text-xs text-gmuted">Scegli dal database raggruppato per brand o inserisci valori personalizzati.</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="lang-switch inline-grid grid-cols-2 rounded-full bg-gbg border border-gborder p-0.5">
+            <button type="button" data-lang="it" class="rounded-full px-2 py-0.5 font-mono text-[10.5px] font-medium bg-gsurf2 text-gtext">IT</button>
+            <button type="button" data-lang="en" class="rounded-full px-2 py-0.5 font-mono text-[10.5px] font-medium text-gmuted hover:text-gtext">EN</button>
+          </div>
+          <button id="setupCloseBtn" type="button" class="hidden w-8 h-8 rounded-full flex items-center justify-center text-gmuted hover:text-gtext hover:bg-gsurf2">✕</button>
+        </div>
+      </div>
+
+      <div class="px-4 sm:px-6 py-2.5 border-b border-gborder/60 bg-gbg/50 flex flex-wrap items-center gap-2 text-xs">
+        <span id="quickExamplesLbl" class="text-gmuted text-[11px] mr-1">Esempi rapidi:</span>
+        <button type="button" data-quick-preset="tec140" class="rounded-full bg-gsurf2 hover:bg-gsurf3 border border-gborder/70 px-3 py-1 font-mono text-[11px] text-gtext2">TEC 140 · C3-61000 vs miniCAM8</button>
+        <button type="button" data-quick-preset="wideVsGal" class="rounded-full bg-gsurf2 hover:bg-gsurf3 border border-gborder/70 px-3 py-1 font-mono text-[11px] text-gtext2">RedCat 51 vs EdgeHD 8&quot; (ASI2600)</button>
+        <button type="button" data-quick-preset="apo533" class="rounded-full bg-gsurf2 hover:bg-gsurf3 border border-gborder/70 px-3 py-1 font-mono text-[11px] text-gtext2">FRA400 + ASI533 (Solo)</button>
+        <button type="button" data-quick-preset="seestar" class="rounded-full bg-gsurf2 hover:bg-gsurf3 border border-gborder/70 px-3 py-1 font-mono text-[11px] text-gtext2">Seestar S50 (Solo)</button>
+      </div>
+
+      <div class="p-4 sm:p-6 space-y-5">
+        <!-- SETUP A -->
+        <div class="rounded-2xl bg-gbg border border-gblue/35 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gborder/60">
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-gblue"></span><h3 data-i18n="cfg_setup_a" class="text-[13.5px] font-medium text-gtext">Setup Principale (A)</h3></div>
+            <span id="cfgPreviewA" class="font-mono text-[11px] text-gblue tabular">—</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between"><label data-i18n="cfg_scope_lbl" class="text-[11.5px] text-gmuted">Telescopio / Obiettivo (per brand)</label><span id="cfgScopeCountA" class="font-mono text-[10px] text-gmuted"></span></div>
+              <input id="cfgScopeFilterA" type="search" autocomplete="off" placeholder="Filtra brand o modello…" class="w-full rounded-xl bg-gsurf2/70 border border-gborder/80 px-3 py-1.5 text-[11.5px] text-gtext focus:outline-none focus:border-gblue">
+              <select id="cfgScopePresetA" class="w-full rounded-xl bg-gsurf border border-gborder px-3 py-2 text-xs text-gtext focus:outline-none focus:border-gblue"></select>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="col-span-2"><label data-i18n="cfg_disp_name" class="text-[11px] text-gmuted">Nome</label><input id="cfgScopeNameA" type="text" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_aperture" class="text-[11px] text-gmuted">Diametro (mm)</label><input id="cfgApA" type="number" step="0.5" min="10" max="2000" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_focal" class="text-[11px] text-gmuted">Focale (mm)</label><input id="cfgFlA" type="number" step="1" min="10" max="15000" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_reducer" class="text-[11px] text-gmuted">Riduttore / Barlow</label><input id="cfgRedA" type="number" step="0.01" min="0.2" max="5" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_obs" class="text-[11px] text-gmuted">Ostruzione (%)</label><input id="cfgObsA" type="number" step="1" min="0" max="70" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+              </div>
+            </div>
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between"><label data-i18n="cfg_cam_lbl" class="text-[11.5px] text-gmuted">Camera / Sensore (per brand)</label><span id="cfgCamCountA" class="font-mono text-[10px] text-gmuted"></span></div>
+              <input id="cfgCamFilterA" type="search" autocomplete="off" placeholder="Filtra brand o sensore…" class="w-full rounded-xl bg-gsurf2/70 border border-gborder/80 px-3 py-1.5 text-[11.5px] text-gtext focus:outline-none focus:border-gblue">
+              <select id="cfgCamPresetA" class="w-full rounded-xl bg-gsurf border border-gborder px-3 py-2 text-xs text-gtext focus:outline-none focus:border-gblue"></select>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label data-i18n="cfg_cam_name" class="text-[11px] text-gmuted">Camera</label><input id="cfgCamNameA" type="text" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_sensor_code" class="text-[11px] text-gmuted">Sensore</label><input id="cfgSensorA" type="text" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_res_x" class="text-[11px] text-gmuted">Risoluzione X</label><input id="cfgResXA" type="number" min="100" max="50000" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_res_y" class="text-[11px] text-gmuted">Risoluzione Y</label><input id="cfgResYA" type="number" min="100" max="50000" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_px" class="text-[11px] text-gmuted">Pixel (µm)</label><input id="cfgPxA" type="number" step="0.01" min="0.5" max="30" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div><label data-i18n="cfg_sens_w" class="text-[10.5px] text-gmuted">L (mm)</label><input id="cfgWmA" type="number" step="0.01" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-2 py-1.5 font-mono text-xs text-gtext"></div>
+                  <div><label data-i18n="cfg_sens_h" class="text-[10.5px] text-gmuted">H (mm)</label><input id="cfgHmA" type="number" step="0.01" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-2 py-1.5 font-mono text-xs text-gtext"></div>
+                </div>
+              </div>
+              <details class="rounded-xl bg-gsurf/70 border border-gborder/60 px-3 py-2 text-xs">
+                <summary data-i18n="cfg_adv_sensor" class="cursor-pointer text-[11px] text-gmuted">Parametri avanzati sensore (ADC, FW, RN, QE)</summary>
+                <div class="grid grid-cols-4 gap-2 pt-2">
+                  <div><label class="text-[10px] text-gmuted">ADC</label><input id="cfgBitA" type="number" class="w-full rounded-lg bg-gbg border border-gborder px-2 py-1 font-mono text-[11px]"></div>
+                  <div><label class="text-[10px] text-gmuted">FW</label><input id="cfgFwA" type="number" class="w-full rounded-lg bg-gbg border border-gborder px-2 py-1 font-mono text-[11px]"></div>
+                  <div><label class="text-[10px] text-gmuted">RN</label><input id="cfgRnA" type="number" step="0.1" class="w-full rounded-lg bg-gbg border border-gborder px-2 py-1 font-mono text-[11px]"></div>
+                  <div><label class="text-[10px] text-gmuted">QE%</label><input id="cfgQeA" type="number" class="w-full rounded-lg bg-gbg border border-gborder px-2 py-1 font-mono text-[11px]"></div>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <!-- COMPARE CHECKBOX -->
+        <label for="cfgCompareCheck" class="flex items-center justify-between gap-3 rounded-2xl bg-gsurf2/60 hover:bg-gsurf2 border border-gborder px-4 py-3 cursor-pointer">
+          <div class="flex items-center gap-3">
+            <input id="cfgCompareCheck" type="checkbox" class="astro-check">
+            <div>
+              <div data-i18n="cfg_compare_title" class="text-[13px] font-medium text-gtext">Vuoi confrontare con un secondo setup?</div>
+              <div data-i18n="cfg_compare_desc" class="text-[11.5px] text-gmuted">Attiva la doppia simulazione, Crop/FWHM + PSF e la doppia cornice sulla mappa.</div>
+            </div>
+          </div>
+          <span id="cfgCompareBadge" class="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-gsurf border border-gborder text-gmuted shrink-0">Disattivo</span>
+        </label>
+
+        <!-- SETUP B -->
+        <div id="cfgSetupBWrap" class="hidden rounded-2xl bg-gbg border border-gyellow/35 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gborder/60">
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-gyellow"></span><h3 data-i18n="cfg_setup_b" class="text-[13.5px] font-medium text-gtext">Setup di Confronto (B)</h3></div>
+            <div class="flex items-center gap-2">
+              <button id="copyScopeAtoBBtn" data-i18n="cfg_copy_scope" type="button" class="rounded-full bg-gsurf2 hover:bg-gsurf3 border border-gborder/70 px-3 py-1 text-[11px] text-gtext2">Copia telescopio da A</button>
+              <span id="cfgPreviewB" class="font-mono text-[11px] text-gyellow tabular">—</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between"><label data-i18n="cfg_scope_lbl" class="text-[11.5px] text-gmuted">Telescopio / Obiettivo (per brand)</label><span id="cfgScopeCountB" class="font-mono text-[10px] text-gmuted"></span></div>
+              <input id="cfgScopeFilterB" type="search" autocomplete="off" placeholder="Filtra brand o modello…" class="w-full rounded-xl bg-gsurf2/70 border border-gborder/80 px-3 py-1.5 text-[11.5px] text-gtext focus:outline-none focus:border-gyellow">
+              <select id="cfgScopePresetB" class="w-full rounded-xl bg-gsurf border border-gborder px-3 py-2 text-xs text-gtext focus:outline-none focus:border-gyellow"></select>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="col-span-2"><label data-i18n="cfg_disp_name" class="text-[11px] text-gmuted">Nome</label><input id="cfgScopeNameB" type="text" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_aperture" class="text-[11px] text-gmuted">Diametro (mm)</label><input id="cfgApB" type="number" step="0.5" min="10" max="2000" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_focal" class="text-[11px] text-gmuted">Focale (mm)</label><input id="cfgFlB" type="number" step="1" min="10" max="15000" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_reducer" class="text-[11px] text-gmuted">Riduttore / Barlow</label><input id="cfgRedB" type="number" step="0.01" min="0.2" max="5" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_obs" class="text-[11px] text-gmuted">Ostruzione (%)</label><input id="cfgObsB" type="number" step="1" min="0" max="70" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+              </div>
+            </div>
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between"><label data-i18n="cfg_cam_lbl" class="text-[11.5px] text-gmuted">Camera / Sensore (per brand)</label><span id="cfgCamCountB" class="font-mono text-[10px] text-gmuted"></span></div>
+              <input id="cfgCamFilterB" type="search" autocomplete="off" placeholder="Filtra brand o sensore…" class="w-full rounded-xl bg-gsurf2/70 border border-gborder/80 px-3 py-1.5 text-[11.5px] text-gtext focus:outline-none focus:border-gyellow">
+              <select id="cfgCamPresetB" class="w-full rounded-xl bg-gsurf border border-gborder px-3 py-2 text-xs text-gtext focus:outline-none focus:border-gyellow"></select>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label data-i18n="cfg_cam_name" class="text-[11px] text-gmuted">Camera</label><input id="cfgCamNameB" type="text" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_sensor_code" class="text-[11px] text-gmuted">Sensore</label><input id="cfgSensorB" type="text" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_res_x" class="text-[11px] text-gmuted">Risoluzione X</label><input id="cfgResXB" type="number" min="100" max="50000" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_res_y" class="text-[11px] text-gmuted">Risoluzione Y</label><input id="cfgResYB" type="number" min="100" max="50000" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div><label data-i18n="cfg_px" class="text-[11px] text-gmuted">Pixel (µm)</label><input id="cfgPxB" type="number" step="0.01" min="0.5" max="30" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div><label data-i18n="cfg_sens_w" class="text-[10.5px] text-gmuted">L (mm)</label><input id="cfgWmB" type="number" step="0.01" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-2 py-1.5 font-mono text-xs text-gtext"></div>
+                  <div><label data-i18n="cfg_sens_h" class="text-[10.5px] text-gmuted">H (mm)</label><input id="cfgHmB" type="number" step="0.01" class="w-full mt-0.5 rounded-xl bg-gsurf border border-gborder px-2 py-1.5 font-mono text-xs text-gtext"></div>
+                </div>
+              </div>
+              <details class="rounded-xl bg-gsurf/70 border border-gborder/60 px-3 py-2 text-xs">
+                <summary data-i18n="cfg_adv_sensor" class="cursor-pointer text-[11px] text-gmuted">Parametri avanzati sensore (ADC, FW, RN, QE)</summary>
+                <div class="grid grid-cols-4 gap-2 pt-2">
+                  <div><label class="text-[10px] text-gmuted">ADC</label><input id="cfgBitB" type="number" class="w-full rounded-lg bg-gbg border border-gborder px-2 py-1 font-mono text-[11px]"></div>
+                  <div><label class="text-[10px] text-gmuted">FW</label><input id="cfgFwB" type="number" class="w-full rounded-lg bg-gbg border border-gborder px-2 py-1 font-mono text-[11px]"></div>
+                  <div><label class="text-[10px] text-gmuted">RN</label><input id="cfgRnB" type="number" step="0.1" class="w-full rounded-lg bg-gbg border border-gborder px-2 py-1 font-mono text-[11px]"></div>
+                  <div><label class="text-[10px] text-gmuted">QE%</label><input id="cfgQeB" type="number" class="w-full rounded-lg bg-gbg border border-gborder px-2 py-1 font-mono text-[11px]"></div>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-4 sm:px-6 py-3.5 border-t border-gborder/70 bg-gsurf2/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <label class="inline-flex items-center gap-2 text-xs text-gtext2 cursor-pointer"><input id="cfgRememberCheck" type="checkbox" checked class="astro-check"><span data-i18n="cfg_remember">Ricorda setup nel browser</span></label>
+          <button id="copyShareLinkBtn" data-i18n="cfg_copy_link" type="button" class="text-[11.5px] font-mono text-gblue hover:underline">Copia link setup</button>
+          <button id="clearSavedSetupBtn" data-i18n="cfg_clear_mem" type="button" class="text-[11.5px] font-mono text-gmuted hover:text-gred">Cancella memoria</button>
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <button id="setupCancelBtn" data-i18n="btn_cancel" type="button" class="hidden rounded-full bg-gsurf2 border border-gborder px-4 py-2 text-xs text-gtext2">Annulla</button>
+          <button id="setupApplyBtn" type="button" class="rounded-full bg-gblue hover:bg-gblue/90 text-[#131314] font-medium px-5 py-2 text-xs">Avvia simulatore</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="max-w-[1440px] mx-auto px-3.5 sm:px-6 py-3 sm:py-4 pb-14 space-y-4 sm:space-y-5">
+
+  <!-- TOP LANGUAGE BAR -->
+  <div class="flex items-center justify-between gap-2 pb-1 text-[11px] text-gmuted">
+    <span data-i18n="top_tagline" class="font-mono truncate">Astro-FOV · Simulatore Campo Inquadrato &amp; Analisi Sensore</span>
+    <div id="topLangToggle" class="lang-switch inline-grid grid-cols-2 rounded-full bg-gsurf border border-gborder p-0.5 shrink-0">
+      <button type="button" data-lang="it" class="rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium bg-gsurf2 text-gtext">IT</button>
+      <button type="button" data-lang="en" class="rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium text-gmuted hover:text-gtext">EN</button>
+    </div>
+  </div>
+
+  <!-- HEADER -->
+  <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 pb-4 border-b border-gborder/70">
+    <div class="space-y-1 min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <h1 id="headerTitle" class="text-[17px] sm:text-[18px] font-medium tracking-tight text-gtext">Astro-FOV · Simulatore Universale</h1>
+        <span id="headerOpticsBadge" class="font-mono text-[11px] text-gmuted bg-gsurf border border-gborder/70 px-2.5 py-0.5 rounded-full">—</span>
+        <div class="inline-flex items-center gap-1.5">
+          <button id="openSetupBtn" type="button" class="inline-flex items-center gap-1.5 rounded-full bg-gblue/15 hover:bg-gblue/25 border border-gblue/45 px-2.5 py-1 text-[11.5px] font-medium text-gblue"><span data-i18n="btn_setup">Setup</span></button>
+          <button id="nightModeBtn" type="button" aria-pressed="false" class="inline-flex items-center gap-1.5 rounded-full bg-gsurf hover:bg-gsurf2 border border-gborder px-2.5 py-1 text-[11.5px] font-medium text-gtext2"><span data-i18n="btn_night">Notte</span></button>
+        </div>
+      </div>
+      <p id="headerSub" class="text-xs text-gmuted truncate"></p>
+    </div>
+
+    <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 lg:justify-end w-full lg:w-auto">
+      <div id="viewModeToggle" class="grid grid-cols-3 w-full sm:w-auto rounded-full bg-gsurf border border-gborder p-0.5 shrink-0">
+        <button type="button" data-view="compare" data-i18n="view_compare" class="rounded-full py-1.5 px-2.5 text-[11.5px] font-medium bg-gsurf2 text-gtext">Confronto</button>
+        <button type="button" data-view="soloA" id="btnViewSoloA" class="rounded-full py-1.5 px-2.5 text-[11.5px] font-medium truncate text-gmuted">Solo A</button>
+        <button type="button" data-view="soloB" id="btnViewSoloB" class="rounded-full py-1.5 px-2.5 text-[11.5px] font-medium truncate text-gmuted">Solo B</button>
+      </div>
+      <div class="relative w-full sm:w-[280px]" id="searchWrap">
+        <input id="searchInput" type="text" autocomplete="off" placeholder="Cerca oggetto (NGC 1514, Sh2-308) o RA Dec"
+          class="w-full rounded-full bg-gsurf border border-gborder px-4 pr-20 py-2 text-[13px] text-gtext placeholder:text-gmuted focus:outline-none focus:border-gblue">
+        <button id="searchBtn" data-i18n="btn_search" type="button" class="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-gsurf2 hover:bg-gsurf3 text-gtext px-3.5 py-1 text-xs font-medium">Cerca</button>
+        <div id="searchDropdown" class="hidden absolute left-0 right-0 top-[calc(100%+6px)] bg-gsurf border border-gborder rounded-2xl shadow-2xl max-h-72 overflow-y-auto z-40 divide-y divide-gborder/60"></div>
+      </div>
+      <select id="surveySelect" class="w-full sm:w-auto rounded-full bg-gsurf border border-gborder px-3.5 py-2 text-xs text-gtext2 focus:outline-none focus:border-gblue cursor-pointer">
+        <option value="CDS/P/DSS2/color">DSS2 Color</option>
+        <option value="CDS/P/PanSTARRS/DR1/color-z-zg-g">PanSTARRS DR1</option>
+        <option value="CDS/P/SDSS9/color">SDSS9 Color</option>
+        <option value="CDS/P/DSS2/red">DSS2 Red (Hα)</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- TARGET SUMMARY -->
+  <section class="rounded-2xl bg-gsurf border border-gborder/70 px-4 sm:px-5 py-3 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+    <div class="space-y-1 min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="tId" class="font-mono text-[16px] font-semibold text-gtext">NGC 1514</span>
+        <span id="tName" class="text-[14px] text-gtext2"></span>
+        <span id="tCat" class="font-mono text-[11px] bg-gsurf2 text-gtext2 px-2 py-0.5 rounded-full">NGC</span>
+        <span id="tType" class="font-mono text-[11px] bg-gsurf2 text-gtext2 px-2 py-0.5 rounded-full">Planetaria</span>
+      </div>
+      <p id="tNote" class="text-xs text-gmuted"></p>
+    </div>
+    <div class="grid grid-cols-3 sm:grid-cols-6 gap-x-4 gap-y-2 shrink-0">
+      <div><div class="text-[10.5px] text-gmuted">RA (J2000)</div><div id="tRa" class="font-mono text-xs tabular">—</div></div>
+      <div><div class="text-[10.5px] text-gmuted">Dec (J2000)</div><div id="tDec" class="font-mono text-xs tabular">—</div></div>
+      <div><div data-i18n="lbl_size" class="text-[10.5px] text-gmuted">Dimensione</div><div id="tSize" class="font-mono text-xs tabular">—</div></div>
+      <div><div class="text-[10.5px] text-gmuted">Mag / SB</div><div id="tMag" class="font-mono text-xs tabular">—</div></div>
+      <div><div data-i18n="lbl_max_alt" class="text-[10.5px] text-gmuted">Alt. Max Notte</div><div id="tMaxAlt" class="font-mono text-xs tabular">—</div></div>
+      <div><div data-i18n="lbl_transit" class="text-[10.5px] text-gmuted">Transito</div><div id="tTransit" class="font-mono text-xs tabular">—</div></div>
+    </div>
+  </section>
+
+  <!-- MOBILE TABS -->
+  <nav id="mobileTabBar" class="lg:hidden sticky top-2 z-30 rounded-full bg-gsurf/95 backdrop-blur-md border border-gborder p-1 shadow-xl grid grid-cols-4 gap-1">
+    <button type="button" data-mtab="sim" data-i18n="mtab_sim" class="rounded-full py-1.5 px-2 text-[11.5px] font-medium bg-gblue text-[#131314]">Simulatore</button>
+    <button type="button" data-mtab="map" data-i18n="mtab_map" class="rounded-full py-1.5 px-2 text-[11.5px] font-medium text-gtext2">Mappa</button>
+    <button type="button" data-mtab="analysis" id="mtabAnalysisBtn" class="rounded-full py-1.5 px-2 text-[11.5px] font-medium text-gtext2">Crop/FWHM</button>
+    <button type="button" data-mtab="planner" data-i18n="mtab_planner" class="rounded-full py-1.5 px-2 text-[11.5px] font-medium text-gtext2">Pianifica</button>
+  </nav>
+
+  <!-- COMPACT SKY & SEEING BAR -->
+  <section id="tourSkyParams" class="rounded-2xl bg-gsurf border border-gborder/70 overflow-hidden">
+    <button id="mobileSkyToggle" type="button" aria-expanded="false" class="lg:hidden w-full px-4 py-3 flex items-center justify-between gap-2 text-left">
+      <div class="min-w-0">
+        <div data-i18n="sky_mobile_hdr" class="text-xs font-medium text-gtext">Parametri cielo &amp; ripresa</div>
+        <div id="mobileSkySummary" class="font-mono text-[11px] text-gmuted truncate mt-0.5">—</div>
+      </div>
+      <span id="mobileSkyChevron" class="font-mono text-[11px] text-gblue px-2.5 py-0.5 rounded-full bg-gblue/10">Modifica ▾</span>
+    </button>
+
+    <div id="skyParamsBody" class="hidden lg:block px-4 sm:px-5 py-3.5 border-t border-gborder/60 lg:border-t-0 space-y-2.5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 items-end">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs gap-2"><span data-i18n="sky_sqm" class="text-gmuted truncate">Qualità cielo (SQM)</span><span id="bortleOut" class="font-mono text-[11px] text-ggreen shrink-0">—</span></div>
+          <div class="flex items-center gap-2.5 h-[34px]">
+            <input id="sqmNum" type="number" min="17" max="22" step="0.1" value="21.5" class="w-[68px] h-[34px] rounded-xl bg-gbg border border-gborder px-2.5 font-mono text-xs text-gtext tabular">
+            <input id="sqmRange" type="range" min="17" max="22" step="0.1" value="21.5" class="flex-1 min-w-0">
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs gap-2"><span id="seeingInputLabel" class="text-gmuted truncate">Seeing</span><span id="seeingConvOut" class="font-mono text-[11px] text-gtext2 shrink-0">—</span></div>
+          <select id="seeingPresetSelect" class="w-full h-[34px] rounded-xl bg-gbg border border-gborder px-3 text-xs text-gtext cursor-pointer">
+            <option value="auto">Auto (stima da SQM)</option>
+            <option value="1.5">Ottimo · 1.5&quot;</option>
+            <option value="2.5">Medio · 2.5&quot;</option>
+            <option value="3.5">Turbolento · 3.5&quot;</option>
+            <option value="custom">Personalizzato (manuale)…</option>
+          </select>
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs gap-2"><span data-i18n="sky_filter" class="text-gmuted truncate">Modalità ripresa</span><span id="filterHintOut" class="font-mono text-[11px] text-gtext2 shrink-0">—</span></div>
+          <select id="filterSelect" class="w-full h-[34px] rounded-xl bg-gbg border border-gborder px-3 text-xs text-gtext cursor-pointer">
+            <option value="lrgb">LRGB · Banda larga</option>
+            <option value="nb3">Banda stretta 3 nm (HOO/SHO)</option>
+            <option value="nb7">Banda stretta 7 nm (HOO/SHO)</option>
+          </select>
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs gap-2"><span data-i18n="sky_snr" class="text-gmuted truncate">Obiettivo SNR</span><span id="snrDescOut" class="font-mono text-[11px] text-gtext2 shrink-0">—</span></div>
+          <select id="snrSelect" class="w-full h-[34px] rounded-xl bg-gbg border border-gborder px-3 text-xs text-gtext cursor-pointer">
+            <option value="15">SNR 15 · Pulito</option>
+            <option value="25" selected>SNR 25 · Ottimo dettaglio</option>
+            <option value="40">SNR 40 · Profondo / Alone</option>
+          </select>
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs gap-2"><span data-i18n="sky_bin" class="text-gmuted truncate">Binning sensore</span><span id="binHintOut" class="font-mono text-[11px] text-gtext2 shrink-0">Nativo 1×1</span></div>
+          <div id="binToggle" class="grid grid-cols-2 w-full h-[34px] rounded-full bg-gbg border border-gborder p-0.5">
+            <button type="button" data-bin="1" class="rounded-full text-xs font-mono bg-gsurf2 text-gtext font-medium">Bin 1×1</button>
+            <button type="button" data-bin="2" class="rounded-full text-xs font-mono text-gmuted">Bin 2×2</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-2 border-t border-gborder/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div id="seeingCustomRow" class="hidden flex flex-wrap items-center gap-2">
+          <span data-i18n="seeing_custom_lbl" class="text-[11px] text-gtext2">Valore misurato:</span>
+          <input id="seeingNum" type="number" min="0" max="20" step="0.1" placeholder="0 = Auto" class="w-[84px] h-[28px] rounded-lg bg-gbg border border-gborder px-2.5 font-mono text-xs text-gtext">
+          <div id="seeingModeToggle" class="inline-grid grid-cols-3 h-[28px] rounded-full bg-gbg border border-gborder p-0.5">
+            <button type="button" data-mode="fwhm_arcsec" class="rounded-full px-2.5 text-[11px] font-mono bg-gsurf2 text-gtext font-medium">FWHM&quot;</button>
+            <button type="button" data-mode="hfr_arcsec" class="rounded-full px-2.5 text-[11px] font-mono text-gmuted">HFR&quot;</button>
+            <button type="button" data-mode="fwhm_px" class="rounded-full px-2.5 text-[11px] font-mono text-gmuted">px</button>
+          </div>
+        </div>
+        <p id="seeingStatusNote" class="text-[11px] text-gmuted leading-snug"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- DUAL / SINGLE VIEWPORTS -->
+  <section id="dualGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <article id="cardCamA" class="rounded-2xl bg-gsurf border border-gborder/70 overflow-hidden flex flex-col">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-gborder/70 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0"><span class="w-2.5 h-2.5 rounded-full bg-gblue shrink-0"></span><div class="min-w-0"><h2 id="cardTitleA" class="text-[14px] font-medium truncate">Setup A</h2><p id="cardSubA" class="font-mono text-[11px] text-gmuted truncate">—</p></div></div>
+        <span id="fovBadgeA" class="font-mono text-xs text-gblue bg-gblue/10 px-2.5 py-1 rounded-full shrink-0">—</span>
+      </div>
+      <div id="cardBodyA" class="flex flex-col flex-1">
+        <div id="vpWrapA" class="relative w-full aspect-[3/2] bg-[#0a0a0b] border-b border-gborder/70 overflow-hidden">
+          <canvas id="canvasA" width="900" height="600" class="w-full h-full block"></canvas>
+          <div id="statusA" class="absolute bottom-2.5 left-3 font-mono text-[11px] text-gtext/85 bg-gbg/80 px-2.5 py-0.5 rounded-full pointer-events-none"></div>
+          <div id="loadA" class="absolute inset-0 bg-gbg/60 flex items-center justify-center font-mono text-xs text-gtext2 opacity-0 pointer-events-none transition-opacity">Caricamento…</div>
+        </div>
+        <div class="flex flex-col flex-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-gborder/70 border-b border-gborder/70 bg-gsurf2/40">
+            <div class="p-4 space-y-1.5"><div class="flex items-center justify-between gap-2"><span data-i18n="card_suit" class="text-[11px] text-gmuted">Suitability</span><span id="suitPillA" class="font-mono text-[11px] px-2 py-0.5 rounded-full">—</span></div><div id="suitRatioA" class="font-mono text-[16px] font-medium tabular">—</div><p id="suitDescA" class="text-[11.5px] text-gtext2 leading-snug"></p></div>
+            <div class="p-4 space-y-1.5"><div class="flex items-center justify-between gap-2"><span data-i18n="card_int" class="text-[11px] text-gmuted">Integrazione</span><span id="subPillA" class="font-mono text-[11px] px-2 py-0.5 rounded-full">—</span></div><div id="hoursA" class="font-mono text-[16px] font-medium tabular">— h</div><p id="hoursDescA" class="text-[11.5px] text-gtext2 leading-snug"></p></div>
+          </div>
+          <button type="button" data-specs-toggle="A" class="lg:hidden w-full px-4 py-2.5 flex items-center justify-between text-xs text-gtext2"><span data-i18n="card_specs_btn">Specifiche ottiche (12)</span><span class="font-mono text-[11px] text-gblue" data-specs-arrow="A">Mostra ▾</span></button>
+          <div id="specsA" class="hidden lg:grid grid-cols-2 sm:grid-cols-3 gap-px bg-gborder/60 flex-1"></div>
+        </div>
+      </div>
+    </article>
+
+    <article id="cardCamB" class="rounded-2xl bg-gsurf border border-gborder/70 overflow-hidden flex flex-col">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-gborder/70 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0"><span class="w-2.5 h-2.5 rounded-full bg-gyellow shrink-0"></span><div class="min-w-0"><h2 id="cardTitleB" class="text-[14px] font-medium truncate">Setup B</h2><p id="cardSubB" class="font-mono text-[11px] text-gmuted truncate">—</p></div></div>
+        <span id="fovBadgeB" class="font-mono text-xs text-gyellow bg-gyellow/10 px-2.5 py-1 rounded-full shrink-0">—</span>
+      </div>
+      <div id="cardBodyB" class="flex flex-col flex-1">
+        <div id="vpWrapB" class="relative w-full aspect-[3/2] bg-[#0a0a0b] border-b border-gborder/70 overflow-hidden">
+          <canvas id="canvasB" width="900" height="600" class="w-full h-full block"></canvas>
+          <div id="statusB" class="absolute bottom-2.5 left-3 font-mono text-[11px] text-gtext/85 bg-gbg/80 px-2.5 py-0.5 rounded-full pointer-events-none"></div>
+          <div id="loadB" class="absolute inset-0 bg-gbg/60 flex items-center justify-center font-mono text-xs text-gtext2 opacity-0 pointer-events-none transition-opacity">Caricamento…</div>
+        </div>
+        <div class="flex flex-col flex-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-gborder/70 border-b border-gborder/70 bg-gsurf2/40">
+            <div class="p-4 space-y-1.5"><div class="flex items-center justify-between gap-2"><span data-i18n="card_suit" class="text-[11px] text-gmuted">Suitability</span><span id="suitPillB" class="font-mono text-[11px] px-2 py-0.5 rounded-full">—</span></div><div id="suitRatioB" class="font-mono text-[16px] font-medium tabular">—</div><p id="suitDescB" class="text-[11.5px] text-gtext2 leading-snug"></p></div>
+            <div class="p-4 space-y-1.5"><div class="flex items-center justify-between gap-2"><span data-i18n="card_int" class="text-[11px] text-gmuted">Integrazione</span><span id="subPillB" class="font-mono text-[11px] px-2 py-0.5 rounded-full">—</span></div><div id="hoursB" class="font-mono text-[16px] font-medium tabular">— h</div><p id="hoursDescB" class="text-[11.5px] text-gtext2 leading-snug"></p></div>
+          </div>
+          <button type="button" data-specs-toggle="B" class="lg:hidden w-full px-4 py-2.5 flex items-center justify-between text-xs text-gtext2"><span data-i18n="card_specs_btn">Specifiche ottiche (12)</span><span class="font-mono text-[11px] text-gyellow" data-specs-arrow="B">Mostra ▾</span></button>
+          <div id="specsB" class="hidden lg:grid grid-cols-2 sm:grid-cols-3 gap-px bg-gborder/60 flex-1"></div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- CROP & FWHM + PSF -->
+  <section id="compareSection" class="rounded-2xl bg-gsurf border border-gborder/70 overflow-hidden">
+    <div class="px-4 sm:px-5 py-3.5 border-b border-gborder/70 flex flex-wrap items-center justify-between gap-2">
+      <h3 id="compareHeading" class="text-[14px] font-medium text-gtext">Confronto Diretto · Crop &amp; Traduttore FWHM</h3>
+      <span id="compareScopeNote" class="font-mono text-[11px] text-gmuted">—</span>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-gborder/70">
+      <div class="p-4 sm:p-5 space-y-4">
+        <div class="space-y-1"><div id="cropTitle" class="text-xs font-medium text-gtext">Crop equivalente</div><p id="cropIntro" class="text-xs text-gmuted leading-relaxed"></p></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-xl bg-gbg border border-gborder/60 p-3.5 space-y-1"><div id="cropWideLabel" class="text-[11px] text-gmuted">—</div><div id="cropResWide" class="font-mono text-[15px] font-medium text-gblue tabular">—</div><div id="cropMpWide" class="font-mono text-[11px] text-gtext2">—</div></div>
+          <div class="rounded-xl bg-gbg border border-gborder/60 p-3.5 space-y-1"><div id="cropNarrowLabel" class="text-[11px] text-gmuted">—</div><div id="cropResNarrow" class="font-mono text-[15px] font-medium text-gyellow tabular">—</div><div id="cropMpNarrow" class="font-mono text-[11px] text-gtext2">—</div></div>
+          <div class="rounded-xl bg-gbg border border-gborder/60 p-3.5 space-y-1"><div data-i18n="crop_diag_lbl" class="text-[11px] text-gmuted">Fattore di crop diagonale</div><div id="cropFactorOut" class="font-mono text-[15px] font-medium tabular">—</div><div id="cropAxisPctOut" class="font-mono text-[11px] text-gmuted">—</div></div>
+          <div class="rounded-xl bg-gbg border border-gborder/60 p-3.5 space-y-1"><div data-i18n="crop_used_lbl" class="text-[11px] text-gmuted">Porzione campo utilizzata</div><div id="cropAreaUsedOut" class="font-mono text-[15px] font-medium tabular">—</div><div id="cropAreaDiscOut" class="font-mono text-[11px] text-gmuted">—</div></div>
+        </div>
+        <p id="cropSummaryText" class="text-xs text-gtext2 leading-relaxed bg-gsurf2/50 rounded-xl p-3 border border-gborder/50"></p>
+      </div>
+      <div class="p-4 sm:p-5 space-y-4">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center justify-between gap-2"><span id="fwhmTitle" class="text-xs font-medium text-gtext">Confronto FWHM &amp; Campionamento</span><span id="fwhmDeltaPill" class="font-mono text-[11px] bg-gyellow/15 text-gyellow px-2.5 py-0.5 rounded-full">—</span></div>
+          <p id="fwhmExplain" class="text-xs text-gmuted leading-relaxed"></p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-2.5">
+            <div class="rounded-xl bg-gbg border border-gborder/60 p-3 flex items-center justify-between gap-2"><div class="min-w-0"><div id="fwhmLabelA" class="text-[11px] text-gblue font-medium truncate">Setup A</div><div id="fwhmOutA" class="font-mono text-[14px] tabular">—</div></div><div class="text-right font-mono text-[11px] text-gmuted tabular shrink-0"><div id="scaleOutA">—</div><div id="hfrOutA">—</div></div></div>
+            <div class="rounded-xl bg-gbg border border-gborder/60 p-3 flex items-center justify-between gap-2"><div class="min-w-0"><div id="fwhmLabelB" class="text-[11px] text-gyellow font-medium truncate">Setup B</div><div id="fwhmOutB" class="font-mono text-[14px] tabular">—</div></div><div class="text-right font-mono text-[11px] text-gmuted tabular shrink-0"><div id="scaleOutB">—</div><div id="hfrOutB">—</div></div></div>
+          </div>
+          <div class="rounded-xl bg-[#0a0a0b] border border-gborder/70 p-2 flex flex-col justify-center"><canvas id="psfCanvas" width="320" height="148" class="w-full h-[132px] block"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ZOOMABLE COMBINED MAP (PINCH-TO-ZOOM + 100% TRANSPARENT FOV FRAMES) -->
+  <section id="tourCombinedSection" class="rounded-2xl bg-gsurf border border-gborder/70 overflow-hidden">
+    <div class="px-4 sm:px-5 py-3.5 border-b border-gborder/70 flex flex-wrap items-center justify-between gap-3">
+      <h3 id="combinedHeading" class="text-[14px] font-medium text-gtext">Vista Combinata Zoomabile</h3>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="zoomOutBtn" type="button" class="rounded-full bg-gsurf2 border border-gborder/70 px-3 py-1 text-xs font-mono text-gtext2">−</button>
+        <button id="zoomInBtn" type="button" class="rounded-full bg-gsurf2 border border-gborder/70 px-3 py-1 text-xs font-mono text-gtext2">+</button>
+        <button id="presetWideBtn" type="button" class="rounded-full bg-gsurf2 border border-gborder/70 px-3 py-1 text-xs font-mono text-gtext2">Wide</button>
+        <button id="presetCamABtn" type="button" class="rounded-full bg-gblue/10 border border-gblue/30 px-3 py-1 text-xs font-mono text-gblue">A</button>
+        <button id="presetCamBBtn" type="button" class="rounded-full bg-gyellow/10 border border-gyellow/30 px-3 py-1 text-xs font-mono text-gyellow">B</button>
+        <button id="presetObjBtn" data-i18n="map_zoom_obj" type="button" class="rounded-full bg-gsurf2 border border-gborder/70 px-3 py-1 text-xs font-mono text-gtext2">Zoom Oggetto</button>
+        <button id="toggleReticleBtn" data-i18n="map_reticle" type="button" class="rounded-full bg-gblue/15 border border-gblue/40 px-3 py-1 text-xs font-mono text-gblue">Riquadri</button>
+      </div>
+    </div>
+    <div id="combinedWrap" class="relative w-full h-[340px] sm:h-[520px] bg-[#0a0a0b] overflow-hidden cursor-grab active:cursor-grabbing select-none">
+      <canvas id="canvasCombined" class="w-full h-full block"></canvas>
+      <div id="loadCombined" data-i18n="map_loading" class="absolute inset-0 bg-gbg/55 flex items-center justify-center font-mono text-xs text-gtext2 opacity-0 pointer-events-none transition-opacity">Caricamento…</div>
+      <div class="absolute left-3 right-3 bottom-3 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
+        <span id="hudFov" class="font-mono text-[10.5px] sm:text-[11px] text-gtext/90 bg-gbg/85 border border-gborder/70 px-2.5 py-1 rounded-full">FOV: —</span>
+        <span id="hudCursor" class="font-mono text-[10.5px] sm:text-[11px] text-gtext/90 bg-gbg/85 border border-gborder/70 px-2.5 py-1 rounded-full tabular">RA — · Dec —</span>
+      </div>
+    </div>
+    <div class="px-4 sm:px-5 py-2.5 border-t border-gborder/70 bg-gsurf2/40 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+      <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+        <span class="text-gmuted">Stretch</span>
+        <input id="stretchRange" type="range" min="0.6" max="2.4" step="0.05" value="1.05" class="flex-1 min-w-[100px] sm:flex-none sm:w-28">
+        <span id="stretchVal" class="font-mono text-gtext2 tabular">1.05×</span>
+        <button id="resetViewBtn" data-i18n="map_center" type="button" class="rounded-full bg-gsurf2 border border-gborder/70 px-3 py-0.5 text-[11px] font-mono text-gtext2">Centra</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]">
+        <span id="legendCamA" class="text-gblue">□ A</span>
+        <span id="legendCamB" class="text-gyellow">□ B</span>
+        <span id="legendObj" class="text-ggreen">◌ Oggetto</span>
+      </div>
+    </div>
+    <div class="px-4 sm:px-5 py-3.5 border-t border-gborder/70 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div id="refLinks" class="flex flex-wrap items-center gap-2"></div>
+      <span id="refLinksHint" class="text-[11.5px] text-gmuted"></span>
+    </div>
+  </section>
+
+  <!-- PLANNER -->
+  <section id="tourPlannerSection" class="rounded-2xl bg-gsurf border border-gborder/70 overflow-hidden">
+    <div class="px-4 sm:px-5 py-3.5 border-b border-gborder/70 flex flex-wrap items-center justify-between gap-2.5">
+      <h3 data-i18n="plan_heading" class="text-[14px] font-medium text-gtext">Pianificatore &amp; Oggetti Consigliati</h3>
+      <span id="countOut" class="font-mono text-[11.5px] text-gmuted tabular">0</span>
+    </div>
+    <div class="px-4 sm:px-5 py-4 border-b border-gborder/70 bg-gsurf2/35 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5 items-end">
+      <div class="space-y-1.5">
+        <div class="text-xs text-gmuted" data-i18n="plan_site">Sito osservativo</div>
+        <select id="sitePreset" class="w-full rounded-xl bg-gbg border border-gborder px-3 py-1.5 text-xs text-gtext">
+          <option value="38.1656,-2.3292,21.5" selected>Nerpio, Spagna (SQM 21.5)</option>
+          <option value="46.4000,10.3500,21.4">Alpi / Valtellina (SQM 21.4)</option>
+          <option value="42.4430,13.5580,21.3">Campo Imperatore (SQM 21.3)</option>
+          <option value="45.4642,9.1900,18.6">Milano (SQM 18.6)</option>
+          <option value="custom">Custom</option>
+        </select>
+      </div>
+      <div class="space-y-1.5"><div class="text-xs text-gmuted" data-i18n="plan_lat">Latitudine (° N)</div><input id="latInput" type="number" step="0.0001" value="38.1656" class="w-full rounded-xl bg-gbg border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+      <div class="space-y-1.5"><div class="flex justify-between text-xs"><span class="text-gmuted" data-i18n="plan_lon">Longitudine (° E)</span><button id="gpsBtn" data-i18n="plan_gps" type="button" class="text-[11px] text-gblue hover:underline">GPS</button></div><input id="lonInput" type="number" step="0.0001" value="-2.3292" class="w-full rounded-xl bg-gbg border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+      <div class="space-y-1.5"><div class="flex justify-between text-xs"><span class="text-gmuted" data-i18n="plan_date">Data</span><span id="nightWindowOut" class="font-mono text-[11px] text-gtext2"></span></div><input id="dateInput" type="date" class="w-full rounded-xl bg-gbg border border-gborder px-3 py-1.5 font-mono text-xs text-gtext"></div>
+      <div class="space-y-1.5"><div class="flex justify-between text-xs"><span class="text-gmuted" data-i18n="plan_minalt">Altezza min.</span><span id="minAltVal" class="font-mono text-[11px]">30°</span></div><input id="minAltRange" type="range" min="10" max="70" step="5" value="30" class="w-full"></div>
+      <div class="space-y-1.5">
+        <div class="text-xs text-gmuted" data-i18n="plan_type">Tipologia</div>
+        <select id="typeFilter" class="w-full rounded-xl bg-gbg border border-gborder px-3 py-1.5 text-xs text-gtext">
+          <option value="ALL">Tutte</option>
+          <option value="Planetaria">Planetarie</option>
+          <option value="Galassia">Galassie</option>
+          <option value="Nebulosa">Nebulose</option>
+          <option value="Oscura">Oscure</option>
+          <option value="Riflessione">Riflessione</option>
+        </select>
+      </div>
+    </div>
+    <div id="catChips" class="px-4 sm:px-5 py-2.5 border-b border-gborder/70 flex flex-wrap gap-1.5"></div>
+    <div id="targetMobileList" class="md:hidden divide-y divide-gborder/60 max-h-[60vh] overflow-y-auto"></div>
+    <div class="hidden md:block overflow-x-auto max-h-[420px] overflow-y-auto">
+      <table class="w-full border-collapse text-xs">
+        <thead class="sticky top-0 z-10 bg-gsurf2 text-gmuted text-[11px] text-left">
+          <tr class="border-b border-gborder/70">
+            <th data-i18n="th_obj" class="py-2.5 px-4 font-medium">Oggetto</th>
+            <th data-i18n="th_cat" class="py-2.5 px-3 font-medium">Catalogo</th>
+            <th data-i18n="th_type" class="py-2.5 px-3 font-medium">Tipo</th>
+            <th data-i18n="th_size" class="py-2.5 px-3 font-medium">Dim.</th>
+            <th data-i18n="th_alt" class="py-2.5 px-3 font-medium">Alt. Max</th>
+            <th data-i18n="th_hrs" class="py-2.5 px-3 font-medium">Ore &gt; min</th>
+            <th data-i18n="th_tr" class="py-2.5 px-3 font-medium">Transito</th>
+            <th id="thSetupFit" class="py-2.5 px-3 font-medium">Setup ideale</th>
+            <th data-i18n="th_snr" class="py-2.5 px-4 font-medium text-right">Stima SNR</th>
+          </tr>
+        </thead>
+        <tbody id="targetTableBody" class="divide-y divide-gborder/50"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+const STORAGE_SETUP = "astro_fov_u_setup";
+const STORAGE_MODE  = "astro_fov_u_mode";
+const STORAGE_NIGHT = "astro_fov_u_night";
+const STORAGE_LANG  = "astro_fov_u_lang";
+
+const I18N = {
+  it: {
+    top_tagline: "Astro-FOV · Simulatore Campo Inquadrato & Analisi Sensore",
+    btn_setup: "Setup", btn_night: "Notte", view_compare: "Confronto", solo: "Solo", btn_search: "Cerca",
+    search_ph: "Cerca oggetto (NGC 1514, Sh2-308) o RA Dec", lbl_size: "Dimensione", lbl_max_alt: "Alt. Max Notte", lbl_transit: "Transito",
+    mtab_sim: "Simulatore", mtab_map: "Mappa", mtab_planner: "Pianifica",
+    sky_mobile_hdr: "Parametri cielo & ripresa", sky_sqm: "Qualità cielo (SQM)", sky_filter: "Modalità ripresa", sky_snr: "Obiettivo SNR", sky_bin: "Binning sensore",
+    seeing_custom_lbl: "Valore misurato:", seeing_opt_auto: "Auto (stima da SQM)", seeing_opt_good: "Ottimo · 1.5\"", seeing_opt_avg: "Medio · 2.5\"", seeing_opt_poor: "Turbolento · 3.5\"", seeing_opt_custom: "Personalizzato (manuale)…",
+    card_suit: "Suitability cielo & campo", card_int: "Integrazione stimata", card_specs_btn: "Specifiche ottiche complete (12)",
+    crop_diag_lbl: "Fattore di crop diagonale", crop_used_lbl: "Porzione campo utilizzata",
+    map_zoom_obj: "Zoom Oggetto", map_reticle: "Riquadri", map_loading: "Ricarico immagine ad alta risoluzione…", map_center: "Centra",
+    plan_heading: "Pianificatore & Oggetti Consigliati", plan_site: "Sito osservativo", plan_lat: "Latitudine (° N)", plan_lon: "Longitudine (° E)", plan_gps: "Usa GPS", plan_date: "Data", plan_minalt: "Altezza min.", plan_type: "Tipologia",
+    th_obj: "Oggetto", th_cat: "Catalogo", th_type: "Tipo", th_size: "Dim.", th_alt: "Alt. Max", th_hrs: "Ore > min", th_tr: "Transito", th_snr: "Stima SNR",
+    cfg_setup_a: "Setup Principale (A)", cfg_setup_b: "Setup di Confronto (B)", cfg_scope_lbl: "Telescopio / Obiettivo (per brand)", cfg_cam_lbl: "Camera / Sensore (per brand)",
+    cfg_disp_name: "Nome", cfg_aperture: "Diametro (mm)", cfg_focal: "Focale (mm)", cfg_reducer: "Riduttore / Barlow", cfg_obs: "Ostruzione (%)",
+    cfg_cam_name: "Camera", cfg_sensor_code: "Sensore", cfg_res_x: "Risoluzione X", cfg_res_y: "Risoluzione Y", cfg_px: "Pixel (µm)", cfg_sens_w: "L (mm)", cfg_sens_h: "H (mm)",
+    cfg_adv_sensor: "Parametri avanzati sensore (ADC, FW, RN, QE)", cfg_compare_title: "Vuoi confrontare con un secondo setup?", cfg_compare_desc: "Attiva la doppia simulazione, Crop/FWHM + PSF e la doppia cornice sulla mappa.",
+    cfg_copy_scope: "Copia telescopio da A", cfg_remember: "Ricorda setup nel browser", cfg_copy_link: "Copia link setup", cfg_clear_mem: "Cancella memoria", btn_cancel: "Annulla",
+    cfg_active: "Attivo", cfg_inactive: "Disattivo", cfg_apply_edit: "Applica modifiche", cfg_apply_start: "Avvia simulatore", cfg_custom: "— Personalizzato —"
+  },
+  en: {
+    top_tagline: "Astro-FOV · Deep-Sky Field of View & Sensor Analyzer",
+    btn_setup: "Setup", btn_night: "Night", view_compare: "Compare", solo: "Only", btn_search: "Search",
+    search_ph: "Search target (NGC 1514, Sh2-308) or RA Dec", lbl_size: "Size", lbl_max_alt: "Max Night Alt.", lbl_transit: "Transit",
+    mtab_sim: "Simulator", mtab_map: "Map", mtab_planner: "Planner",
+    sky_mobile_hdr: "Sky & imaging parameters", sky_sqm: "Sky quality (SQM)", sky_filter: "Imaging mode", sky_snr: "Target SNR", sky_bin: "Sensor binning",
+    seeing_custom_lbl: "Measured value:", seeing_opt_auto: "Auto (SQM estimate)", seeing_opt_good: "Good · 1.5\"", seeing_opt_avg: "Average · 2.5\"", seeing_opt_poor: "Turbulent · 3.5\"", seeing_opt_custom: "Custom (manual)…",
+    card_suit: "Sky & frame suitability", card_int: "Est. integration", card_specs_btn: "Full optical specs (12)",
+    crop_diag_lbl: "Diagonal crop factor", crop_used_lbl: "Sensor area used",
+    map_zoom_obj: "Zoom Target", map_reticle: "Overlays", map_loading: "Loading high-res sky image…", map_center: "Center",
+    plan_heading: "Night Planner & Recommended Targets", plan_site: "Observing site", plan_lat: "Latitude (° N)", plan_lon: "Longitude (° E)", plan_gps: "Use GPS", plan_date: "Date", plan_minalt: "Min. altitude", plan_type: "Object type",
+    th_obj: "Target", th_cat: "Catalog", th_type: "Type", th_size: "Size", th_alt: "Max Alt.", th_hrs: "Hrs > min", th_tr: "Transit", th_snr: "Est. SNR",
+    cfg_setup_a: "Primary Setup (A)", cfg_setup_b: "Comparison Setup (B)", cfg_scope_lbl: "Telescope / Lens (by brand)", cfg_cam_lbl: "Camera / Sensor (by brand)",
+    cfg_disp_name: "Name", cfg_aperture: "Aperture (mm)", cfg_focal: "Focal (mm)", cfg_reducer: "Reducer / Barlow", cfg_obs: "Obstruction (%)",
+    cfg_cam_name: "Camera", cfg_sensor_code: "Sensor", cfg_res_x: "Res X (px)", cfg_res_y: "Res Y (px)", cfg_px: "Pixel (µm)", cfg_sens_w: "W (mm)", cfg_sens_h: "H (mm)",
+    cfg_adv_sensor: "Advanced sensor params (ADC, FW, RN, QE)", cfg_compare_title: "Compare with a second setup?", cfg_compare_desc: "Enables dual simulation, Crop/FWHM + PSF, and dual FOV frames on the sky map.",
+    cfg_copy_scope: "Copy scope from A", cfg_remember: "Remember setup in browser", cfg_copy_link: "Copy setup link", cfg_clear_mem: "Clear memory", btn_cancel: "Cancel",
+    cfg_active: "Enabled", cfg_inactive: "Off", cfg_apply_edit: "Apply changes", cfg_apply_start: "Launch simulator", cfg_custom: "— Custom —"
+  }
+};
+
+// NORMALIZED TELESCOPES BY BRAND
+const TELESCOPES = [
+  { id: "askar_fma180", brand: "Askar", name: "FMA180 Pro", short: "FMA180", ap: 40, fl: 180, obs: 0 },
+  { id: "askar_fra300", brand: "Askar", name: "FRA300 Pro", short: "FRA300", ap: 60, fl: 300, obs: 0 },
+  { id: "askar_fra400", brand: "Askar", name: "FRA400 Quintuplet", short: "FRA400", ap: 72, fl: 400, obs: 0 },
+  { id: "askar_fra500", brand: "Askar", name: "FRA500 Quintuplet", short: "FRA500", ap: 90, fl: 500, obs: 0 },
+  { id: "askar_103apo", brand: "Askar", name: "103APO Triplet", short: "103APO", ap: 103, fl: 700, obs: 0 },
+  { id: "askar_107phq", brand: "Askar", name: "107PHQ Astrograph", short: "107PHQ", ap: 107, fl: 749, obs: 0 },
+  { id: "askar_140apo", brand: "Askar", name: "140APO Triplet", short: "140APO", ap: 140, fl: 980, obs: 0 },
+  { id: "ap_130gtx", brand: "Astro-Physics", name: "130mm f/6.3 StarFire GTX", short: "AP 130GTX", ap: 130, fl: 819, obs: 0 },
+  { id: "cel_rasa8", brand: "Celestron", name: "RASA 8\" f/2.0", short: "RASA 8\"", ap: 203, fl: 400, obs: 46 },
+  { id: "cel_rasa11", brand: "Celestron", name: "RASA 11\" f/2.2", short: "RASA 11\"", ap: 279, fl: 620, obs: 41 },
+  { id: "cel_c6", brand: "Celestron", name: "C6 SCT 6\" f/10", short: "C6 SCT", ap: 150, fl: 1500, obs: 37 },
+  { id: "cel_e8", brand: "Celestron", name: "EdgeHD 8\" f/10", short: "EdgeHD 8\"", ap: 203, fl: 2032, obs: 34 },
+  { id: "cel_e925", brand: "Celestron", name: "EdgeHD 9.25\" f/10", short: "EdgeHD 9.25", ap: 235, fl: 2350, obs: 36 },
+  { id: "cel_e11", brand: "Celestron", name: "EdgeHD 11\" f/10", short: "EdgeHD 11\"", ap: 279, fl: 2800, obs: 34 },
+  { id: "dwarf_3", brand: "DWARFLAB", name: "DWARF 3 Smart Telescope", short: "DWARF 3", ap: 35, fl: 150, obs: 0 },
+  { id: "es_ed80", brand: "Explore Scientific", name: "ED80 FCD100 Triplet", short: "ES ED80", ap: 80, fl: 480, obs: 0 },
+  { id: "es_ed102", brand: "Explore Scientific", name: "ED102 FCD100 Triplet", short: "ES ED102", ap: 102, fl: 714, obs: 0 },
+  { id: "es_ed127", brand: "Explore Scientific", name: "ED127 FCD100 Triplet", short: "ES ED127", ap: 127, fl: 952, obs: 0 },
+  { id: "gso_rc6", brand: "GSO", name: "RC 6\" f/9 Ritchey-Chrétien", short: "GSO RC6", ap: 152, fl: 1370, obs: 47 },
+  { id: "gso_rc8", brand: "GSO", name: "RC 8\" f/8 Ritchey-Chrétien", short: "GSO RC8", ap: 203, fl: 1624, obs: 47 },
+  { id: "gso_rc10", brand: "GSO", name: "RC 10\" f/8 Ritchey-Chrétien", short: "GSO RC10", ap: 254, fl: 2000, obs: 44 },
+  { id: "sam_135", brand: "Samyang / Rokinon", name: "135mm f/2.0 ED UMC", short: "Samyang 135", ap: 67.5, fl: 135, obs: 0 },
+  { id: "ss_150hnt", brand: "SharpStar", name: "15028HNT Hyperbolic f/2.8", short: "15028HNT", ap: 150, fl: 420, obs: 46 },
+  { id: "sw_ed72", brand: "Sky-Watcher", name: "Evostar 72ED", short: "Evostar 72ED", ap: 72, fl: 420, obs: 0 },
+  { id: "sw_ed80", brand: "Sky-Watcher", name: "Evostar 80ED", short: "Evostar 80ED", ap: 80, fl: 600, obs: 0 },
+  { id: "sw_esp80", brand: "Sky-Watcher", name: "Esprit 80ED Super APO", short: "Esprit 80", ap: 80, fl: 400, obs: 0 },
+  { id: "sw_esp100", brand: "Sky-Watcher", name: "Esprit 100ED Super APO", short: "Esprit 100", ap: 100, fl: 550, obs: 0 },
+  { id: "sw_esp120", brand: "Sky-Watcher", name: "Esprit 120ED Super APO", short: "Esprit 120", ap: 120, fl: 840, obs: 0 },
+  { id: "sw_pds150", brand: "Sky-Watcher", name: "Explorer 150PDS f/5", short: "150PDS", ap: 150, fl: 750, obs: 35 },
+  { id: "sw_pds200", brand: "Sky-Watcher", name: "Explorer 200PDS f/5", short: "200PDS", ap: 200, fl: 1000, obs: 29 },
+  { id: "sw_q200", brand: "Sky-Watcher", name: "Quattro 200P f/4", short: "Quattro 200", ap: 200, fl: 800, obs: 35 },
+  { id: "sv_503_80", brand: "Svbony", name: "SV503 80ED f/7", short: "SV503 80", ap: 80, fl: 560, obs: 0 },
+  { id: "tak_fsq85", brand: "Takahashi", name: "FSQ-85EDX Baby-Q", short: "FSQ-85", ap: 85, fl: 450, obs: 0 },
+  { id: "tak_fsq106", brand: "Takahashi", name: "FSQ-106EDX4 Petzval", short: "FSQ-106", ap: 106, fl: 530, obs: 0 },
+  { id: "tak_toa130", brand: "Takahashi", name: "TOA-130NFB APO", short: "TOA-130", ap: 130, fl: 1000, obs: 0 },
+  { id: "tak_e160ed", brand: "Takahashi", name: "Epsilon-160ED f/3.3", short: "ε-160ED", ap: 160, fl: 530, obs: 46 },
+  { id: "tec140", brand: "TEC", name: "TEC 140ED / 140FL", short: "TEC 140", ap: 140, fl: 980, obs: 0 },
+  { id: "tec160", brand: "TEC", name: "TEC 160FL f/7", short: "TEC 160FL", ap: 160, fl: 1120, obs: 0 },
+  { id: "ts_80fpl53", brand: "TS-Optics", name: "Photoline 80/480 FPL53", short: "TS 80/480", ap: 80, fl: 480, obs: 0 },
+  { id: "ts_102f7", brand: "TS-Optics", name: "Photoline 102/714 Triplet", short: "TS 102/714", ap: 102, fl: 714, obs: 0 },
+  { id: "wo_rc51", brand: "William Optics", name: "RedCat 51 / WIFD", short: "RedCat 51", ap: 51, fl: 250, obs: 0 },
+  { id: "wo_rc71", brand: "William Optics", name: "RedCat 71 WIFD", short: "RedCat 71", ap: 71, fl: 350, obs: 0 },
+  { id: "wo_gt81", brand: "William Optics", name: "Gran Turismo 81 (GT81)", short: "GT81", ap: 81, fl: 478, obs: 0 },
+  { id: "wo_flt120", brand: "William Optics", name: "Fluorostar 120 (FLT120)", short: "FLT120", ap: 120, fl: 780, obs: 0 },
+  { id: "zwo_s30", brand: "ZWO", name: "Seestar S30 Smart Telescope", short: "Seestar S30", ap: 30, fl: 150, obs: 0 },
+  { id: "zwo_s50", brand: "ZWO", name: "Seestar S50 Smart Telescope", short: "Seestar S50", ap: 50, fl: 250, obs: 0 },
+  { id: "zwo_ff80", brand: "ZWO", name: "FF80 APO Quadruplet", short: "ZWO FF80", ap: 80, fl: 600, obs: 0 }
+];
+
+// NORMALIZED CAMERAS BY BRAND
+const CAMERAS_DB = [
+  { id: "alt_26m", brand: "Altair Astro", name: "Hypercam 26M / 26C", short: "Altair 26", sensor: "Sony IMX571", resX: 6224, resY: 4168, pxUm: 3.76, bit: 16, fw: 51000, rn: 1.5, qe: 85 },
+  { id: "can_600d", brand: "Canon", name: "EOS 600D / 700D (APS-C)", short: "Canon 600D", sensor: "APS-C CMOS", resX: 5184, resY: 3456, pxUm: 4.30, bit: 14, fw: 32000, rn: 3.8, qe: 48 },
+  { id: "can_ra", brand: "Canon", name: "EOS Ra / EOS R (FF)", short: "Canon Ra", sensor: "FF 30MP", resX: 6720, resY: 4480, pxUm: 5.36, bit: 14, fw: 65000, rn: 2.4, qe: 62 },
+  { id: "can_r6", brand: "Canon", name: "EOS R6 II (FF)", short: "Canon R6 II", sensor: "FF 24MP", resX: 6000, resY: 4000, pxUm: 6.00, bit: 14, fw: 72000, rn: 2.2, qe: 64 },
+  { id: "mor_c361000", brand: "Moravian Instruments", name: "C3-61000 Pro EC (IMX455)", short: "C3-61000", sensor: "Sony IMX455", resX: 9576, resY: 6388, pxUm: 3.76, bit: 16, fw: 51000, rn: 1.5, qe: 88 },
+  { id: "mor_c326000", brand: "Moravian Instruments", name: "C3-26000 Pro (IMX571)", short: "C3-26000", sensor: "Sony IMX571", resX: 6252, resY: 4176, pxUm: 3.76, bit: 16, fw: 51000, rn: 1.5, qe: 88 },
+  { id: "nik_d5300", brand: "Nikon", name: "D5300 / D5600 (APS-C)", short: "Nikon D5300", sensor: "APS-C 24MP", resX: 6000, resY: 4000, pxUm: 3.89, bit: 14, fw: 40000, rn: 2.3, qe: 58 },
+  { id: "nik_z6", brand: "Nikon", name: "Z6 / Z6 II / D750 (FF)", short: "Nikon Z6", sensor: "FF 24MP", resX: 6048, resY: 4024, pxUm: 5.94, bit: 14, fw: 78000, rn: 2.1, qe: 66 },
+  { id: "po_poseidon", brand: "Player One", name: "Poseidon-M / C Pro (IMX571)", short: "Poseidon", sensor: "Sony IMX571", resX: 6252, resY: 4176, pxUm: 3.76, bit: 16, fw: 51000, rn: 1.5, qe: 88 },
+  { id: "po_ares", brand: "Player One", name: "Ares-M / C Pro (IMX533)", short: "Ares 533", sensor: "Sony IMX533", resX: 3008, resY: 3008, pxUm: 3.76, bit: 14, fw: 50000, rn: 1.4, qe: 86 },
+  { id: "po_uranus", brand: "Player One", name: "Uranus-C Pro (IMX585)", short: "Uranus 585", sensor: "Sony IMX585", resX: 3856, resY: 2180, pxUm: 2.90, bit: 12, fw: 47000, rn: 0.7, qe: 90 },
+  { id: "qhy_600", brand: "QHY", name: "QHY600M / C Pro (IMX455)", short: "QHY600", sensor: "Sony IMX455", resX: 9576, resY: 6388, pxUm: 3.76, bit: 16, fw: 51000, rn: 1.5, qe: 88 },
+  { id: "qhy_268", brand: "QHY", name: "QHY268M / C Pro (IMX571)", short: "QHY268", sensor: "Sony IMX571", resX: 6280, resY: 4210, pxUm: 3.76, bit: 16, fw: 51000, rn: 1.5, qe: 88 },
+  { id: "qhy_minicam8", brand: "QHY", name: "miniCAM8 (IMX585)", short: "miniCAM8", sensor: "Sony IMX585", resX: 3856, resY: 2180, pxUm: 2.90, bit: 12, fw: 46000, rn: 0.7, qe: 90 },
+  { id: "sony_a7iii", brand: "Sony", name: "Alpha a7 III (FF)", short: "Sony a7 III", sensor: "FF 24MP", resX: 6000, resY: 4000, pxUm: 5.93, bit: 14, fw: 80000, rn: 1.8, qe: 68 },
+  { id: "tt_26k", brand: "ToupTek", name: "ATR3CMOS26000 (IMX571)", short: "ToupTek 26K", sensor: "Sony IMX571", resX: 6224, resY: 4168, pxUm: 3.76, bit: 16, fw: 51000, rn: 1.5, qe: 86 },
+  { id: "zwo_6200", brand: "ZWO", name: "ASI6200MM / MC Pro (IMX455)", short: "ASI6200", sensor: "Sony IMX455", resX: 9576, resY: 6388, pxUm: 3.76, bit: 16, fw: 51400, rn: 1.5, qe: 88 },
+  { id: "zwo_2600", brand: "ZWO", name: "ASI2600MM / MC Pro (IMX571)", short: "ASI2600", sensor: "Sony IMX571", resX: 6248, resY: 4176, pxUm: 3.76, bit: 16, fw: 50000, rn: 1.5, qe: 88 },
+  { id: "zwo_533", brand: "ZWO", name: "ASI533MM / MC Pro (IMX533)", short: "ASI533", sensor: "Sony IMX533", resX: 3008, resY: 3008, pxUm: 3.76, bit: 14, fw: 50000, rn: 1.5, qe: 86 },
+  { id: "zwo_585", brand: "ZWO", name: "ASI585MC / MM Pro (IMX585)", short: "ASI585", sensor: "Sony IMX585", resX: 3840, resY: 2160, pxUm: 2.90, bit: 12, fw: 40000, rn: 0.7, qe: 91 },
+  { id: "zwo_294mc", brand: "ZWO", name: "ASI294MC Pro (IMX294)", short: "ASI294", sensor: "Sony IMX294", resX: 4144, resY: 2822, pxUm: 4.63, bit: 14, fw: 63700, rn: 1.6, qe: 80 },
+  { id: "zwo_183", brand: "ZWO", name: "ASI183MM / MC Pro (IMX183)", short: "ASI183", sensor: "Sony IMX183", resX: 5496, resY: 3672, pxUm: 2.40, bit: 12, fw: 15000, rn: 1.6, qe: 84 },
+  { id: "zwo_s50cam", brand: "ZWO", name: "Seestar S50 (IMX462 Vertical)", short: "S50 IMX462", sensor: "Sony IMX462", resX: 1080, resY: 1920, pxUm: 2.90, bit: 12, fw: 11200, rn: 0.5, qe: 88 },
+  { id: "chip_imx455", brand: "Sensori (per chip)", name: "Sony IMX455 (FF 61MP)", short: "IMX455", sensor: "Sony IMX455", resX: 9576, resY: 6388, pxUm: 3.76, bit: 16, fw: 51000, rn: 1.5, qe: 88 },
+  { id: "chip_imx571", brand: "Sensori (per chip)", name: "Sony IMX571 (APS-C 26MP)", short: "IMX571", sensor: "Sony IMX571", resX: 6248, resY: 4176, pxUm: 3.76, bit: 16, fw: 51000, rn: 1.5, qe: 88 },
+  { id: "chip_imx533", brand: "Sensori (per chip)", name: "Sony IMX533 (Square 9MP)", short: "IMX533", sensor: "Sony IMX533", resX: 3008, resY: 3008, pxUm: 3.76, bit: 14, fw: 50000, rn: 1.4, qe: 86 },
+  { id: "chip_imx585", brand: "Sensori (per chip)", name: "Sony IMX585 (STARVIS 2)", short: "IMX585", sensor: "Sony IMX585", resX: 3856, resY: 2180, pxUm: 2.90, bit: 12, fw: 46000, rn: 0.7, qe: 90 }
+];
+
+const CATALOG_CATS = ["NGC", "IC", "Sh2", "LDN", "Abell", "Barnard", "Arp", "Messier"];
+const CATALOG = [
+  { id: "NGC 1514", name: "Crystal Ball Nebula", cat: "NGC", type: "Planetaria", ra: 62.32083, dec: 30.77583, size: 2.2, sizeMin: 2.0, mag: 10.9, sb: 23.0, nb: true, note: "Double shell OIII/Hα planetary nebula." },
+  { id: "NGC 3587", name: "Owl Nebula", cat: "NGC", type: "Planetaria", ra: 168.7, dec: 55.01917, size: 3.4, sizeMin: 3.3, mag: 9.9, sb: 22.8, nb: true, note: "Round planetary with faint OIII outer halo." },
+  { id: "NGC 6543", name: "Cat's Eye Nebula", cat: "NGC", type: "Planetaria", ra: 269.6375, dec: 66.63306, size: 5.5, sizeMin: 5.0, mag: 8.1, sb: 24.4, nb: true, note: "Bright core with 5.5' faint OIII halo." },
+  { id: "NGC 7293", name: "Helix Nebula", cat: "NGC", type: "Planetaria", ra: 337.4125, dec: -20.83722, size: 16.0, sizeMin: 14.0, mag: 7.6, sb: 22.8, nb: true, note: "Large nearby planetary with cometary knots." },
+  { id: "NGC 7635", name: "Bubble Nebula", cat: "NGC", type: "Nebulosa", ra: 350.2, dec: 61.20167, size: 15.0, sizeMin: 8.0, mag: 10.0, sb: 22.0, nb: true, note: "Stellar wind bubble near M52." },
+  { id: "NGC 6888", name: "Crescent Nebula", cat: "NGC", type: "Nebulosa", ra: 303.02917, dec: 38.355, size: 18.0, sizeMin: 12.0, mag: 7.4, sb: 22.3, nb: true, note: "Wolf-Rayet shell with OIII envelope." },
+  { id: "NGC 2359", name: "Thor's Helmet", cat: "NGC", type: "Nebulosa", ra: 109.625, dec: -13.22667, size: 10.0, sizeMin: 8.0, mag: 11.4, sb: 22.4, nb: true, note: "Strong OIII emission nebula." },
+  { id: "NGC 7000", name: "North America Nebula", cat: "NGC", type: "Nebulosa", ra: 314.75, dec: 44.33, size: 120.0, sizeMin: 100.0, mag: 4.0, sb: 22.2, nb: true, note: "Large HII region in Cygnus." },
+  { id: "NGC 2244", name: "Rosette Nebula", cat: "NGC", type: "Nebulosa", ra: 97.98, dec: 4.95, size: 80.0, sizeMin: 80.0, mag: 4.8, sb: 22.4, nb: true, note: "Classic winter HII emission nebula." },
+  { id: "NGC 6992", name: "Eastern Veil Nebula", cat: "NGC", type: "Nebulosa", ra: 314.1, dec: 31.72, size: 70.0, sizeMin: 15.0, mag: 7.0, sb: 22.6, nb: true, note: "Supernova remnant filaments in Cygnus." },
+  { id: "NGC 7023", name: "Iris Nebula", cat: "NGC", type: "Riflessione", ra: 315.4, dec: 68.16333, size: 18.0, sizeMin: 18.0, mag: 6.8, sb: 23.4, nb: false, note: "Blue reflection core with dark dust." },
+  { id: "NGC 7331", name: "Deer Lick Group", cat: "NGC", type: "Galassia", ra: 339.26667, dec: 34.41556, size: 10.5, sizeMin: 3.7, mag: 9.5, sb: 22.8, nb: false, note: "Spiral galaxy near Stephan's Quintet." },
+  { id: "NGC 4565", name: "Needle Galaxy", cat: "NGC", type: "Galassia", ra: 189.0875, dec: 25.9875, size: 15.9, sizeMin: 1.9, mag: 9.6, sb: 22.7, nb: false, note: "Edge-on spiral with sharp dust lane." },
+  { id: "NGC 891", name: "Silver Sliver", cat: "NGC", type: "Galassia", ra: 35.6375, dec: 42.34917, size: 13.5, sizeMin: 2.5, mag: 10.0, sb: 22.9, nb: false, note: "Edge-on spiral in Andromeda." },
+  { id: "NGC 6946", name: "Fireworks Galaxy", cat: "NGC", type: "Galassia", ra: 308.71667, dec: 60.15389, size: 11.5, sizeMin: 9.8, mag: 9.6, sb: 23.2, nb: false, note: "Face-on spiral near NGC 6939." },
+  { id: "IC 1805", name: "Heart Nebula", cat: "IC", type: "Nebulosa", ra: 38.17, dec: 61.45, size: 150.0, sizeMin: 120.0, mag: 6.5, sb: 22.7, nb: true, note: "Large HII complex in Cassiopeia." },
+  { id: "IC 443", name: "Jellyfish Nebula", cat: "IC", type: "Nebulosa", ra: 94.22917, dec: 22.56667, size: 50.0, sizeMin: 40.0, mag: 12.0, sb: 23.1, nb: true, note: "Supernova remnant in Gemini." },
+  { id: "IC 410", name: "Tadpoles Nebula", cat: "IC", type: "Nebulosa", ra: 80.6875, dec: 33.41333, size: 40.0, sizeMin: 30.0, mag: 7.5, sb: 22.9, nb: true, note: "Emission nebula with two tadpole pillars." },
+  { id: "Sh2-101", name: "Tulip Nebula", cat: "Sh2", type: "Nebulosa", ra: 299.975, dec: 35.3, size: 16.0, sizeMin: 10.0, mag: 9.0, sb: 22.7, nb: true, note: "Cygnus HII region with Cygnus X-1 bow shock." },
+  { id: "Sh2-308", name: "Dolphin Head Nebula", cat: "Sh2", type: "Nebulosa", ra: 103.55417, dec: -23.92833, size: 40.0, sizeMin: 35.0, mag: 11.0, sb: 24.0, nb: true, note: "Pure OIII bubble in Canis Major." },
+  { id: "LDN 1251", name: "Rotten Fish Nebula", cat: "LDN", type: "Oscura", ra: 338.85, dec: 75.21667, size: 45.0, sizeMin: 20.0, mag: 13.0, sb: 24.2, nb: false, note: "Dark molecular cloud in Cepheus." },
+  { id: "Abell 21", name: "Medusa Nebula", cat: "Abell", type: "Planetaria", ra: 112.2625, dec: 13.24667, size: 10.5, sizeMin: 9.0, mag: 10.3, sb: 24.1, nb: true, note: "Ancient crescent planetary nebula." },
+  { id: "B33", name: "Horsehead Nebula", cat: "Barnard", type: "Oscura", ra: 85.24583, dec: -2.45833, size: 8.0, sizeMin: 6.0, mag: 10.0, sb: 22.3, nb: true, note: "Dark silhouette against IC 434." },
+  { id: "Arp 273", name: "Rose of Galaxies", cat: "Arp", type: "Galassia", ra: 35.37083, dec: 39.37556, size: 2.4, sizeMin: 1.5, mag: 13.5, sb: 23.5, nb: false, note: "Interacting galaxy pair in Andromeda." },
+  { id: "M51", name: "Whirlpool Galaxy", cat: "Messier", type: "Galassia", ra: 202.47083, dec: 47.19528, size: 11.2, sizeMin: 6.9, mag: 8.4, sb: 22.0, nb: false, note: "Grand-design spiral interacting with NGC 5195." },
+  { id: "M31", name: "Andromeda Galaxy", cat: "Messier", type: "Galassia", ra: 10.6847, dec: 41.2687, size: 178.0, sizeMin: 63.0, mag: 3.4, sb: 22.2, nb: false, note: "Nearest major spiral galaxy." },
+  { id: "M42", name: "Orion Nebula", cat: "Messier", type: "Nebulosa", ra: 83.8221, dec: -5.3911, size: 85.0, sizeMin: 60.0, mag: 4.0, sb: 20.5, nb: true, note: "Brightest diffuse nebula in the sky." }
+];
+
+// STATE
+function sGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function sSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
+function sDel(k) { try { localStorage.removeItem(k); } catch {} }
+
+let toastTimer = null;
+function showToast(msg) {
+  const b = document.getElementById("toastBox");
+  b.textContent = msg; b.classList.remove("hidden");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => b.classList.add("hidden"), 3500);
+}
+
+function makeSetup(scopeId, camId, color) {
+  const s = TELESCOPES.find(x => x.id === scopeId) || TELESCOPES[0];
+  const c = CAMERAS_DB.find(x => x.id === camId) || CAMERAS_DB[0];
+  return {
+    color,
+    scope: { presetId: s.id, name: s.name, short: s.short, ap: s.ap, fl: s.fl, red: 1.0, obs: s.obs },
+    cam: { presetId: c.id, name: c.name, short: c.short, sensor: c.sensor, resX: c.resX, resY: c.resY, pxUm: c.pxUm, wMm: +(c.resX * c.pxUm / 1000).toFixed(2), hMm: +(c.resY * c.pxUm / 1000).toFixed(2), bit: c.bit, fw: c.fw, rn: c.rn, qe: c.qe }
+  };
+}
+
+const state = {
+  lang: "it",
+  compareEnabled: true,
+  viewMode: "compare",
+  mobileTab: "sim",
+  nightMode: false,
+  setups: { A: makeSetup("tec140", "mor_c361000", "#8ab4f8"), B: makeSetup("tec140", "qhy_minicam8", "#fdd663") },
+  target: CATALOG[0],
+  survey: "CDS/P/DSS2/color",
+  sqm: 21.5,
+  seeingChoice: "auto",   // 'auto' | '1.5' | '2.5' | '3.5' | 'custom'
+  seeingVal: 0,
+  seeingMode: "fwhm_arcsec",
+  filterMode: "lrgb",
+  targetSnr: 25,
+  bin: 1,
+  lat: 38.1656, lon: -2.3292,
+  dateStr: new Date().toISOString().slice(0, 10),
+  minAlt: 30,
+  typeFilter: "ALL",
+  enabledCats: new Set(CATALOG_CATS.filter(c => c !== "Messier")),
+  combinedFovDeg: 3.1,
+  panRa: 0, panDec: 0,
+  showReticle: true, stretch: 1.05,
+  imgCache: new Map(), combinedImg: null, combinedMeta: null
+};
+const singleImgs = { A: null, B: null };
+const RAD = Math.PI / 180, DEG = 180 / Math.PI;
+const t = k => (I18N[state.lang] && I18N[state.lang][k]) || I18N.it[k] || k;
+
+// OPTICS & SEEING CALCULATIONS
+function metrics(key, bin = 1) {
+  const { scope, cam } = state.setups[key];
+  const effFl = Math.max(10, scope.fl * scope.red);
+  const fRatio = effFl / Math.max(10, scope.ap);
+  const wMm = cam.wMm || (cam.resX * cam.pxUm / 1000);
+  const hMm = cam.hMm || (cam.resY * cam.pxUm / 1000);
+  const fovW = 2 * Math.atan(wMm / (2 * effFl)) * DEG;
+  const fovH = 2 * Math.atan(hMm / (2 * effFl)) * DEG;
+  const diagMm = Math.hypot(wMm, hMm);
+  const fovD = 2 * Math.atan(diagMm / (2 * effFl)) * DEG;
+  const pxScale = (206.265 * cam.pxUm * bin) / effFl;
+  const mp = (cam.resX * cam.resY) / (bin * bin * 1e6);
+  const dawes = 116 / scope.ap, rayleigh = 138 / scope.ap;
+  const airyArcsec = 2 * 1.22 * 0.55e-3 / scope.ap * 206265;
+  const airyUm = 2.44 * 0.55 * fRatio;
+  const obsFrac = Math.min(0.7, (scope.obs || 0) / 100);
+  const areaM2 = Math.PI * Math.pow(scope.ap / 2000, 2) * (1 - obsFrac * obsFrac);
+  return { effFl, fRatio, wMm, hMm, fovW, fovH, fovD, diagMm, pxScale, mp, dawes, rayleigh, airyArcsec, airyUm, airyPx: airyUm / (cam.pxUm * bin), areaM2, areaDeg2: fovW * fovH };
+}
+
+function estimateSeeingFromSqm(sqm) {
+  if (sqm >= 21.5) return { val: 1.8, b: "Bortle 1–2" };
+  if (sqm >= 20.4) return { val: 2.3, b: "Bortle 3–4" };
+  if (sqm >= 18.9) return { val: 2.7, b: "Bortle 5–6" };
+  return { val: 3.2, b: "Bortle 7–9" };
+}
+
+function getFwhmPair() {
+  const mA = metrics("A", state.bin), mB = metrics("B", state.bin);
+  const refIsB = state.viewMode === "soloB";
+  const refScale = refIsB ? mB.pxScale : mA.pxScale;
+  let refFwhm, source = state.seeingChoice;
+  if (state.seeingChoice === "auto" || (state.seeingChoice === "custom" && (!state.seeingVal || state.seeingVal <= 0))) {
+    refFwhm = estimateSeeingFromSqm(state.sqm).val;
+    source = "auto";
+  } else if (state.seeingChoice === "custom") {
+    if (state.seeingMode === "fwhm_arcsec") refFwhm = state.seeingVal;
+    else if (state.seeingMode === "hfr_arcsec") refFwhm = state.seeingVal * 2;
+    else refFwhm = state.seeingVal * refScale;
+  } else {
+    refFwhm = parseFloat(state.seeingChoice);
+  }
+  const optSq = Math.max(0.25, refFwhm * refFwhm - Math.pow(0.68 * refScale, 2));
+  const fwhmA = refIsB ? Math.sqrt(optSq + Math.pow(0.68 * mA.pxScale, 2)) : refFwhm;
+  const fwhmB = refIsB ? refFwhm : Math.sqrt(optSq + Math.pow(0.68 * mB.pxScale, 2));
+  return { source, fwhmA, pxA: fwhmA / mA.pxScale, hfrA: fwhmA / 2, scaleA: mA.pxScale, fwhmB, pxB: fwhmB / mB.pxScale, hfrB: fwhmB / 2, scaleB: mB.pxScale };
+}
+
+function fmtRA(deg) {
+  const h = (((deg % 360) + 360) % 360) / 15, hh = Math.floor(h), m = (h - hh) * 60, mm = Math.floor(m), ss = Math.round((m - mm) * 60);
+  if (ss === 60) return fmtRA(deg + 15 / 3600);
+  return `${String(hh).padStart(2, "0")}h ${String(mm).padStart(2, "0")}m ${String(ss).padStart(2, "0")}s`;
+}
+function fmtDec(deg) {
+  const sign = deg < 0 ? "−" : "+", a = Math.abs(deg), dd = Math.floor(a), m = (a - dd) * 60, mm = Math.floor(m), ss = Math.round((m - mm) * 60);
+  if (ss === 60) return fmtDec(deg + (deg < 0 ? -1 / 3600 : 1 / 3600));
+  return `${sign}${String(dd).padStart(2, "0")}° ${String(mm).padStart(2, "0")}' ${String(ss).padStart(2, "0")}"`;
+}
+function fmtFov(w, h) {
+  if (w >= 1) { const wd = Math.floor(w), wm = Math.round((w - wd) * 60), hd = Math.floor(h), hm = Math.round((h - hd) * 60); return `${wd}°${String(wm).padStart(2,"0")}' × ${hd}°${String(hm).padStart(2,"0")}'`; }
+  return `${(w * 60).toFixed(1)}' × ${(h * 60).toFixed(1)}'`;
+}
+function sqmToBortle(sqm) {
+  if (sqm >= 21.9) return { label: "Bortle 1", cls: "text-ggreen" };
+  if (sqm >= 21.5) return { label: "Bortle 2", cls: "text-ggreen" };
+  if (sqm >= 21.1) return { label: "Bortle 3", cls: "text-ggreen" };
+  if (sqm >= 20.4) return { label: "Bortle 4", cls: "text-gblue" };
+  if (sqm >= 19.5) return { label: "Bortle 5", cls: "text-gyellow" };
+  if (sqm >= 18.9) return { label: "Bortle 6", cls: "text-gyellow" };
+  return { label: "Bortle 7–9", cls: "text-gred" };
+}
+
+// EPHEMERIS
+function computeNightVis(obj) {
+  const p = state.dateStr.split("-").map(Number);
+  const base = Date.UTC(p[0], p[1] - 1, p[2], 12, 0, 0) - (state.lon / 15) * 3600000;
+  let maxAlt = -90, hoursAbove = 0, dark = 0, bestHa = 999, trMs = null;
+  for (let i = 0; i < 96; i++) {
+    const ms = base + i * 900000, jd = ms / 86400000 + 2440587.5, n = jd - 2451545.0;
+    const lst = (((280.46061837 + 360.98564736629 * n) % 360 + 360) % 360 + state.lon + 360) % 360;
+    const L = (280.460 + 0.9856474 * n) % 360, g = ((357.528 + 0.9856003 * n) % 360) * RAD;
+    const lam = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD, eps = 23.439 * RAD;
+    const sRa = (Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)) * DEG + 360) % 360;
+    const sDec = Math.asin(Math.sin(eps) * Math.sin(lam)) * DEG;
+    const sAlt = Math.asin(Math.max(-1, Math.min(1, Math.sin(state.lat * RAD) * Math.sin(sDec * RAD) + Math.cos(state.lat * RAD) * Math.cos(sDec * RAD) * Math.cos((lst - sRa) * RAD)))) * DEG;
+    const ha = ((lst - obj.ra + 540) % 360) - 180;
+    if (Math.abs(ha) < bestHa) { bestHa = Math.abs(ha); trMs = ms; }
+    if (sAlt < -12) {
+      dark++;
+      const a = Math.asin(Math.max(-1, Math.min(1, Math.sin(state.lat * RAD) * Math.sin(obj.dec * RAD) + Math.cos(state.lat * RAD) * Math.cos(obj.dec * RAD) * Math.cos((lst - obj.ra) * RAD)))) * DEG;
+      if (a > maxAlt) maxAlt = a;
+      if (a >= state.minAlt) hoursAbove += 0.25;
+    }
+  }
+  const d = trMs ? new Date(trMs) : null;
+  return { maxAlt, hoursAbove, darkHours: dark * 0.25, transitStr: d ? `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}` : "—" };
+}
+
+// SUITABILITY & SNR
+function evalSetup(key, obj) {
+  const { cam } = state.setups[key], m = metrics(key, state.bin), pair = getFwhmPair();
+  const fwhm = key === "A" ? pair.fwhmA : pair.fwhmB, ratio = fwhm / m.pxScale;
+  let status = "ok", label = state.lang === "en" ? "Optimal" : "Ottimale";
+  if (ratio < 1.5) { status = "warn"; label = state.lang === "en" ? "Undersampled" : "Sottocampionato"; }
+  else if (ratio > 4.6) { status = "bad"; label = state.lang === "en" ? "Oversampled" : "Sovracampionato"; }
+  else if (ratio > 3.5) { status = "warn"; label = state.lang === "en" ? "Slight oversamp." : "Legg. sovracamp."; }
+
+  const shortSide = Math.max(0.1, Math.min(m.fovW, m.fovH) * 60);
+  const pct = Math.round((obj.size / shortSide) * 100);
+  const frameNote = state.lang === "en" ? `Target fills ~${pct}% of short side.` : `Oggetto al ~${pct}% del lato corto.`;
+
+  const ZP = 1e8, omega = m.pxScale * m.pxScale, rn = cam.rn * (state.bin === 1 ? 1 : 2), qe = (cam.qe || 85) / 100;
+  const bwSky = state.filterMode === "lrgb" ? 260 : (state.filterMode === "nb3" ? 3 : 7);
+  const bwObj = state.filterMode === "lrgb" ? 260 : (obj.nb ? 135 : bwSky);
+  const chMult = state.filterMode === "lrgb" ? 1.75 : 2.2;
+  const rSky = ZP * Math.pow(10, -0.4 * state.sqm) * bwSky * m.areaM2 * 0.84 * qe * omega;
+  const rObj = ZP * Math.pow(10, -0.4 * obj.sb) * bwObj * m.areaM2 * 0.84 * qe * omega;
+  const tSwamp = (10 * rn * rn) / Math.max(rSky + 0.002, 1e-6);
+  const std = [15, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600];
+  const tSub = std.reduce((a, b) => Math.abs(b - Math.max(15, Math.min(600, tSwamp))) < Math.abs(a - Math.max(15, Math.min(600, tSwamp))) ? b : a);
+  const snrPx = (state.targetSnr / Math.sqrt(4.84 / omega)) * (1 + Math.max(0, (fwhm - 2) * 0.14));
+  const hours = ((snrPx * snrPx * (rObj + rSky + 0.002 + (rn * rn) / tSub)) / Math.max(rObj * rObj, 1e-12) * chMult) / 3600;
+  const hoursText = hours >= 100 ? "> 100 h" : (hours < 0.5 ? "< 0.5 h" : `${hours.toFixed(1)} h`);
+  const hoursStatus = hours <= 12 ? "ok" : (hours <= 30 ? "warn" : "bad");
+  return { m, ratio, status, label, frameNote, hoursText, hoursStatus, subLabel: `Sub ${tSub}s`, rSky, rObj };
+}
+const pillCls = s => s === "ok" ? "bg-ggreen/15 text-ggreen" : (s === "warn" ? "bg-gyellow/15 text-gyellow" : "bg-gred/15 text-gred");
+
+// HIPS IMAGE LOADER
+const MIRRORS = ["https://alasky.cds.unistra.fr/hips-image-services/hips2fits", "https://alaskybis.cds.unistra.fr/hips-image-services/hips2fits"];
+function loadSky(survey, ra, dec, fov, w, h) {
+  const key = `${survey}|${ra.toFixed(4)}|${dec.toFixed(4)}|${fov.toFixed(4)}|${Math.round(w)}x${Math.round(h)}`;
+  if (state.imgCache.has(key)) return Promise.resolve(state.imgCache.get(key));
+  return new Promise((res, rej) => {
+    let i = 0;
+    const go = () => {
+      const img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = () => { if (state.imgCache.size > 40) state.imgCache.delete(state.imgCache.keys().next().value); state.imgCache.set(key, img); res(img); };
+      img.onerror = () => (++i < MIRRORS.length ? go() : rej());
+      const p = new URLSearchParams({ hips: survey, width: String(Math.round(w)), height: String(Math.round(h)), fov: fov.toFixed(5), projection: "TAN", coordsys: "icrs", ra: ra.toFixed(5), dec: dec.toFixed(5), format: "jpg" });
+      img.src = `${MIRRORS[i]}?${p}`;
+    };
+    go();
+  });
+}
+
+// CANVAS RENDERING
+function drawSingle(key, refetch = true) {
+  const canvas = document.getElementById(`canvas${key}`), loader = document.getElementById(`load${key}`);
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d"), m = metrics(key, 1), cw = canvas.width, ch = canvas.height;
+  const asp = m.wMm / m.hMm;
+  let dw = cw, dh = ch, ox = 0, oy = 0;
+  if (asp > cw / ch) { dh = cw / asp; oy = (ch - dh) / 2; } else { dw = ch * asp; ox = (cw - dw) / 2; }
+  const paint = img => {
+    ctx.fillStyle = "#0a0a0b"; ctx.fillRect(0, 0, cw, ch);
+    ctx.filter = `brightness(${Math.round(state.stretch * 100)}%) contrast(${Math.round((1 + (state.stretch - 1) * 0.45) * 100)}%)`;
+    ctx.drawImage(img, ox, oy, dw, dh); ctx.filter = "none";
+    ctx.strokeStyle = state.setups[key].color; ctx.lineWidth = 1.6; ctx.strokeRect(ox + 1, oy + 1, dw - 2, dh - 2);
+    if (state.showReticle) {
+      const ppd = dw / m.fovW, rx = Math.max(6, (state.target.size / 60) * ppd / 2), ry = Math.max(6, ((state.target.sizeMin || state.target.size) / 60) * ppd / 2);
+      ctx.strokeStyle = "rgba(129,201,149,0.7)"; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.ellipse(cw / 2, ch / 2, rx, ry, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    }
+  };
+  if (!refetch && singleImgs[key]) { paint(singleImgs[key]); return; }
+  loader.classList.remove("opacity-0");
+  loadSky(state.survey, state.target.ra, state.target.dec, m.fovW, dw, dh)
+    .then(img => { singleImgs[key] = img; loader.classList.add("opacity-0"); paint(img); })
+    .catch(() => loader.classList.add("opacity-0"));
+}
+
+function drawPsf() {
+  const c = document.getElementById("psfCanvas"); if (!c) return;
+  const ctx = c.getContext("2d"), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = c.clientWidth || 320, h = c.clientHeight || 132;
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  ctx.save(); ctx.scale(dpr, dpr); ctx.fillStyle = "#0a0a0b"; ctx.fillRect(0, 0, w, h);
+  const pair = getFwhmPair(), N = 9, box = Math.min(Math.floor((w - 36) / 2), h - 44);
+  const drawGrid = (ox, oy, fpx, farc, lbl, col) => {
+    const cell = box / N, sig = Math.max(0.35, fpx / 2.3548), mid = (N - 1) / 2;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const v = Math.exp(-((x - mid) ** 2 + (y - mid) ** 2) / (2 * sig * sig));
+      const lum = Math.min(255, Math.round(14 + Math.pow(v, 0.72) * 241));
+      ctx.fillStyle = `rgb(${lum},${lum},${lum})`; ctx.fillRect(ox + x * cell, oy + y * cell, Math.ceil(cell), Math.ceil(cell));
+    }
+    ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(ox + box / 2, oy + box / 2, Math.min(box / 2 - 1, (fpx / 2) * cell), 0, Math.PI * 2); ctx.stroke();
+    ctx.font = "500 10px 'JetBrains Mono', monospace"; ctx.fillStyle = col; ctx.textAlign = "center"; ctx.fillText(lbl, ox + box / 2, oy - 6);
+    ctx.fillStyle = "#c4c7c5"; ctx.fillText(`${fpx.toFixed(2)} px (${farc.toFixed(2)}")`, ox + box / 2, oy + box + 13);
+  };
+  drawGrid(Math.round((w / 2 - box) / 2) + 4, 22, pair.pxA, pair.fwhmA, state.setups.A.cam.short, "#8ab4f8");
+  drawGrid(Math.round(w / 2 + (w / 2 - box) / 2) - 4, 22, pair.pxB, pair.fwhmB, state.setups.B.cam.short, "#fdd663");
+  ctx.restore();
+}
+
+let combTimer = null;
+function fetchCombined(imm = false) {
+  clearTimeout(combTimer);
+  const run = () => {
+    const wrap = document.getElementById("combinedWrap"); if (!wrap || !wrap.clientWidth) return;
+    const w = Math.min(1200, Math.max(700, wrap.clientWidth)), h = Math.round(w * (wrap.clientHeight / wrap.clientWidth));
+    const dec = Math.max(-89.5, Math.min(89.5, state.target.dec + state.panDec));
+    const ra = ((state.target.ra + state.panRa / Math.max(0.05, Math.cos(dec * RAD))) % 360 + 360) % 360;
+    const l = document.getElementById("loadCombined"); l.classList.remove("opacity-0");
+    loadSky(state.survey, ra, dec, state.combinedFovDeg, w, h)
+      .then(img => { state.combinedImg = img; state.combinedMeta = { fovW: state.combinedFovDeg, panRa: state.panRa, panDec: state.panDec, asp: w / h }; l.classList.add("opacity-0"); renderCombined(); })
+      .catch(() => l.classList.add("opacity-0"));
+  };
+  imm ? run() : (combTimer = setTimeout(run, 250));
+}
+
+function renderCombined() {
+  const wrap = document.getElementById("combinedWrap"), c = document.getElementById("canvasCombined");
+  if (!wrap || !c || !wrap.clientWidth) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  c.width = Math.round(wrap.clientWidth * dpr); c.height = Math.round(wrap.clientHeight * dpr);
+  const ctx = c.getContext("2d"), cw = c.width, ch = c.height, ppd = cw / state.combinedFovDeg;
+  ctx.fillStyle = "#0a0a0b"; ctx.fillRect(0, 0, cw, ch);
+  if (state.combinedImg && state.combinedMeta) {
+    const meta = state.combinedMeta, iw = meta.fovW * ppd, ih = (meta.fovW / meta.asp) * ppd;
+    const cx = cw / 2 + (state.panRa - meta.panRa) * ppd, cy = ch / 2 + (state.panDec - meta.panDec) * ppd;
+    ctx.filter = `brightness(${Math.round(state.stretch * 100)}%) contrast(${Math.round((1 + (state.stretch - 1) * 0.45) * 100)}%)`;
+    ctx.drawImage(state.combinedImg, cx - iw / 2, cy - ih / 2, iw, ih); ctx.filter = "none";
+  }
+  const tx = cw / 2 + state.panRa * ppd, ty = ch / 2 + state.panDec * ppd;
+  if (state.showReticle) {
+    const rx = Math.max(5 * dpr, (state.target.size / 60) * ppd / 2), ry = Math.max(5 * dpr, ((state.target.sizeMin || state.target.size) / 60) * ppd / 2);
+    ctx.strokeStyle = "rgba(129,201,149,0.8)"; ctx.lineWidth = 1.2 * dpr; ctx.setLineDash([5 * dpr, 4 * dpr]);
+    ctx.beginPath(); ctx.ellipse(tx, ty, rx, ry, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    // 100% transparent interior FOV frames (stroke only, no fillRect)
+    if (state.viewMode !== "soloB") {
+      const mA = metrics("A", 1), wA = mA.fovW * ppd, hA = mA.fovH * ppd;
+      ctx.strokeStyle = "#8ab4f8"; ctx.lineWidth = 1.8 * dpr; ctx.strokeRect(tx - wA / 2, ty - hA / 2, wA, hA);
+      ctx.font = `500 ${11 * dpr}px 'JetBrains Mono', monospace`; ctx.fillStyle = "#8ab4f8"; ctx.fillText(`${state.setups.A.cam.short} (${fmtFov(mA.fovW, mA.fovH)})`, tx - wA / 2 + 5 * dpr, ty - hA / 2 - 5 * dpr);
+    }
+    if (state.compareEnabled && state.viewMode !== "soloA") {
+      const mB = metrics("B", 1), wB = mB.fovW * ppd, hB = mB.fovH * ppd;
+      ctx.strokeStyle = "#fdd663"; ctx.lineWidth = 1.8 * dpr; ctx.strokeRect(tx - wB / 2, ty - hB / 2, wB, hB);
+      ctx.font = `500 ${11 * dpr}px 'JetBrains Mono', monospace`; ctx.fillStyle = "#fdd663"; ctx.fillText(`${state.setups.B.cam.short} (${fmtFov(mB.fovW, mB.fovH)})`, tx - wB / 2 + 5 * dpr, ty - hB / 2 - 5 * dpr);
+    }
+  }
+  document.getElementById("hudFov").textContent = `FOV: ${state.combinedFovDeg >= 1 ? state.combinedFovDeg.toFixed(2) + "°" : (state.combinedFovDeg * 60).toFixed(1) + "'"}`;
+}
+
+// UI RENDERING
+function renderCard(key) {
+  const { scope, cam } = state.setups[key], ev = evalSetup(key, state.target), m = ev.m;
+  document.getElementById(`cardTitle${key}`).textContent = `${scope.short} + ${cam.short}`;
+  document.getElementById(`cardSub${key}`).textContent = `${cam.sensor} · ${m.wMm.toFixed(1)}×${m.hMm.toFixed(1)} mm · ${cam.pxUm} µm · ${Math.round(m.effFl)} mm f/${m.fRatio.toFixed(1)}`;
+  document.getElementById(`fovBadge${key}`).textContent = fmtFov(m.fovW, m.fovH);
+  document.getElementById(`status${key}`).textContent = `N ↑ · E ← · ${m.pxScale.toFixed(2)}"/px (Bin ${state.bin}×${state.bin})`;
+  const sp = document.getElementById(`suitPill${key}`); sp.textContent = ev.label; sp.className = `font-mono text-[11px] px-2 py-0.5 rounded-full ${pillCls(ev.status)}`;
+  document.getElementById(`suitRatio${key}`).textContent = `${ev.ratio.toFixed(2)} px / FWHM`;
+  document.getElementById(`suitDesc${key}`).textContent = ev.frameNote;
+  const sub = document.getElementById(`subPill${key}`); sub.textContent = ev.subLabel; sub.className = `font-mono text-[11px] px-2 py-0.5 rounded-full ${pillCls(ev.hoursStatus)}`;
+  document.getElementById(`hours${key}`).textContent = ev.hoursText;
+  document.getElementById(`hoursDesc${key}`).textContent = `Sky ${ev.rSky.toFixed(2)} e⁻/s · Obj ${ev.rObj.toFixed(3)} e⁻/s`;
+  const specs = [
+    ["Dawes", `${m.dawes.toFixed(2)}"`], ["Rayleigh", `${m.rayleigh.toFixed(2)}"`], ["Airy", `${m.airyArcsec.toFixed(2)}"`],
+    ["Scale", `${m.pxScale.toFixed(2)}"/px`], ["Airy px", `${m.airyPx.toFixed(2)} px`], ["FOV Diag", `${m.fovD.toFixed(2)}°`],
+    ["Area", `${m.areaDeg2.toFixed(2)} deg²`], ["Img Circle", `${m.diagMm.toFixed(1)} mm`], ["Res", `${Math.round(cam.resX/state.bin)}×${Math.round(cam.resY/state.bin)}`],
+    ["Pixel/ADC", `${(cam.pxUm*state.bin).toFixed(2)}µm · ${cam.bit}b`], ["RN / QE", `${cam.rn}e⁻ · ${cam.qe}%`], ["Full Well", `${Math.round(cam.fw/1000)}k e⁻`]
+  ];
+  document.getElementById(`specs${key}`).innerHTML = specs.map(([k, v]) => `<div class="bg-gsurf px-3 py-2"><div class="text-[10px] text-gmuted">${k}</div><div class="font-mono text-xs tabular">${v}</div></div>`).join("");
+}
+
+function renderCropAndFwhm() {
+  if (!state.compareEnabled || state.viewMode !== "compare") return;
+  const mA = metrics("A", state.bin), mB = metrics("B", state.bin);
+  const wide = mA.areaDeg2 >= mB.areaDeg2 ? "A" : "B", narrow = wide === "A" ? "B" : "A";
+  const mW = wide === "A" ? mA : mB, mN = narrow === "A" ? mA : mB;
+  const cropW = Math.round((mN.fovW * 3600) / mW.pxScale), cropH = Math.round((mN.fovH * 3600) / mW.pxScale);
+  const cropMp = (cropW * cropH) / 1e6;
+  const nW = Math.round(state.setups[narrow].cam.resX / state.bin), nH = Math.round(state.setups[narrow].cam.resY / state.bin), nMp = (nW * nH) / 1e6;
+  const factor = mW.fovD / Math.max(1e-4, mN.fovD), areaPct = Math.min(100, (mN.areaDeg2 / mW.areaDeg2) * 100);
+  document.getElementById("compareScopeNote").textContent = `${state.setups.A.scope.short} vs ${state.setups.B.scope.short}`;
+  document.getElementById("cropWideLabel").textContent = `${state.setups[wide].cam.short} (crop)`;
+  document.getElementById("cropNarrowLabel").textContent = `${state.setups[narrow].cam.short} (native)`;
+  document.getElementById("cropResWide").textContent = `${cropW} × ${cropH} px`;
+  document.getElementById("cropMpWide").textContent = `${cropMp.toFixed(2)} MP`;
+  document.getElementById("cropResNarrow").textContent = `${nW} × ${nH} px`;
+  document.getElementById("cropMpNarrow").textContent = `${nMp.toFixed(2)} MP`;
+  document.getElementById("cropFactorOut").textContent = `${factor.toFixed(2)}×`;
+  document.getElementById("cropAxisPctOut").textContent = `${Math.round(mN.fovW/mW.fovW*100)}% W × ${Math.round(mN.fovH/mW.fovH*100)}% H`;
+  document.getElementById("cropAreaUsedOut").textContent = `${areaPct.toFixed(1)}%`;
+  document.getElementById("cropAreaDiscOut").textContent = `${(100 - areaPct).toFixed(1)}% cropped`;
+  document.getElementById("cropSummaryText").textContent = state.lang === "en"
+    ? `Cropping ${state.setups[wide].cam.short} to match ${state.setups[narrow].cam.short} (${fmtFov(mN.fovW, mN.fovH)}) yields ${cropMp.toFixed(2)} MP vs ${nMp.toFixed(2)} MP native.`
+    : `Ritagliando ${state.setups[wide].cam.short} sul campo di ${state.setups[narrow].cam.short} (${fmtFov(mN.fovW, mN.fovH)}) ottieni ${cropMp.toFixed(2)} MP contro ${nMp.toFixed(2)} MP nativi.`;
+
+  const pair = getFwhmPair();
+  const diffPct = Math.round(((pair.pxB / pair.pxA) - 1) * 100);
+  document.getElementById("fwhmDeltaPill").textContent = `${diffPct >= 0 ? "+" : ""}${diffPct}% px (B vs A)`;
+  document.getElementById("fwhmExplain").textContent = state.lang === "en"
+    ? `Physical FWHM in arcseconds stays nearly identical; pixel width scales with each setup's arcsec/px.`
+    : `Il FWHM fisico in secondi d'arco resta quasi identico; in pixel varia in proporzione alla scala "/px di ciascun setup.`;
+  document.getElementById("fwhmLabelA").textContent = `${state.setups.A.scope.short} + ${state.setups.A.cam.short}`;
+  document.getElementById("fwhmLabelB").textContent = `${state.setups.B.scope.short} + ${state.setups.B.cam.short}`;
+  document.getElementById("fwhmOutA").textContent = `${pair.fwhmA.toFixed(2)}" · ${pair.pxA.toFixed(2)} px`;
+  document.getElementById("scaleOutA").textContent = `${pair.scaleA.toFixed(2)}"/px`;
+  document.getElementById("hfrOutA").textContent = `HFR ${pair.hfrA.toFixed(2)}"`;
+  document.getElementById("fwhmOutB").textContent = `${pair.fwhmB.toFixed(2)}" · ${pair.pxB.toFixed(2)} px`;
+  document.getElementById("scaleOutB").textContent = `${pair.scaleB.toFixed(2)}"/px`;
+  document.getElementById("hfrOutB").textContent = `HFR ${pair.hfrB.toFixed(2)}"`;
+  drawPsf();
+}
+
+function renderSkyReadouts() {
+  const b = sqmToBortle(state.sqm), bEl = document.getElementById("bortleOut");
+  bEl.textContent = b.label; bEl.className = `font-mono text-[11px] shrink-0 ${b.cls}`;
+  const pair = getFwhmPair(), isB = state.viewMode === "soloB";
+  const f = isB ? pair.fwhmB : pair.fwhmA, px = isB ? pair.pxB : pair.pxA;
+  document.getElementById("seeingConvOut").textContent = `${f.toFixed(2)}" · ${px.toFixed(2)} px`;
+  document.getElementById("seeingCustomRow").classList.toggle("hidden", state.seeingChoice !== "custom");
+  const est = estimateSeeingFromSqm(state.sqm);
+  document.getElementById("seeingStatusNote").textContent = pair.source === "auto"
+    ? (state.lang === "en" ? `Auto seeing from ${est.b} (SQM ${state.sqm.toFixed(1)}): ~${est.val.toFixed(1)}" statistical estimate.` : `Seeing automatico stimato da ${est.b} (SQM ${state.sqm.toFixed(1)}): ~${est.val.toFixed(1)}" (media statistica orientativa).`)
+    : (state.lang === "en" ? `Active seeing: ${f.toFixed(2)}" (HFR ${(f/2).toFixed(2)}").` : `Seeing attivo: ${f.toFixed(2)}" (HFR ${(f/2).toFixed(2)}").`);
+  document.getElementById("binHintOut").textContent = state.bin === 1 ? "1×1" : "2×2";
+  document.getElementById("mobileSkySummary").textContent = `SQM ${state.sqm.toFixed(1)} · ${f.toFixed(1)}" · ${state.filterMode.toUpperCase()} · SNR ${state.targetSnr} · Bin ${state.bin}×${state.bin}`;
+}
+
+function renderTargetAndPlanner() {
+  const o = state.target, vis = computeNightVis(o);
+  document.getElementById("tId").textContent = o.id;
+  document.getElementById("tName").textContent = o.name;
+  document.getElementById("tCat").textContent = o.cat;
+  document.getElementById("tType").textContent = o.type;
+  document.getElementById("tNote").textContent = o.note;
+  document.getElementById("tRa").textContent = fmtRA(o.ra);
+  document.getElementById("tDec").textContent = fmtDec(o.dec);
+  document.getElementById("tSize").textContent = `${o.size.toFixed(1)}' × ${(o.sizeMin || o.size).toFixed(1)}'`;
+  document.getElementById("tMag").textContent = `${o.mag ? o.mag.toFixed(1) : "—"} / ${o.sb.toFixed(1)}`;
+  document.getElementById("tMaxAlt").textContent = vis.maxAlt > -80 ? `${Math.round(vis.maxAlt)}° (${vis.hoursAbove.toFixed(1)}h)` : "—";
+  document.getElementById("tTransit").textContent = vis.transitStr;
+
+  const q = encodeURIComponent(o.id), mA = metrics("A", 1);
+  document.getElementById("refLinks").innerHTML = `
+    <a class="rounded-full bg-gblue/10 border border-gblue/30 px-3 py-1.5 text-xs font-mono text-gblue" href="https://www.astrobin.com/search/?q=${q}&aperture_min=${Math.round(state.setups.A.scope.ap*0.8)}&aperture_max=${Math.round(state.setups.A.scope.ap*1.2)}&focal_length_min=${Math.round(mA.effFl*0.8)}&focal_length_max=${Math.round(mA.effFl*1.2)}" target="_blank" rel="noopener">AstroBin · Setup ↗</a>
+    <a class="rounded-full bg-gsurf2 border border-gborder/70 px-3 py-1.5 text-xs font-mono text-gtext2" href="https://www.astrobin.com/search/?q=${q}" target="_blank" rel="noopener">AstroBin · All ↗</a>
+    <a class="rounded-full bg-gsurf2 border border-gborder/70 px-3 py-1.5 text-xs font-mono text-gtext2" href="https://aladin.cds.unistra.fr/AladinLite/?target=${o.ra.toFixed(4)}%20${o.dec.toFixed(4)}&fov=1.5" target="_blank" rel="noopener">Aladin ↗</a>
+  `;
+
+  const rows = CATALOG.filter(x => state.enabledCats.has(x.cat) && (state.typeFilter === "ALL" || x.type === state.typeFilter))
+    .map(x => ({ x, v: computeNightVis(x), ev: evalSetup(state.viewMode === "soloB" ? "B" : "A", x) }))
+    .filter(r => r.v.hoursAbove > 0)
+    .sort((a, b) => (b.v.hoursAbove * 10 + b.v.maxAlt) - (a.v.hoursAbove * 10 + a.v.maxAlt));
+
+  document.getElementById("countOut").textContent = `${rows.length}`;
+  document.getElementById("targetTableBody").innerHTML = rows.map(({ x, v, ev }) => `
+    <tr data-id="${x.id}" class="cursor-pointer ${x.id === o.id ? "bg-gblue/10" : "hover:bg-gsurf2/60"}">
+      <td class="py-2.5 px-4"><div class="font-mono font-medium">${x.id}</div><div class="text-[11px] text-gmuted">${x.name}</div></td>
+      <td class="py-2.5 px-3 font-mono text-gtext2">${x.cat}</td>
+      <td class="py-2.5 px-3 text-gtext2">${x.type}</td>
+      <td class="py-2.5 px-3 font-mono tabular">${x.size.toFixed(1)}'</td>
+      <td class="py-2.5 px-3 font-mono tabular">${Math.round(v.maxAlt)}°</td>
+      <td class="py-2.5 px-3 font-mono tabular">${v.hoursAbove.toFixed(1)} h</td>
+      <td class="py-2.5 px-3 font-mono tabular">${v.transitStr}</td>
+      <td class="py-2.5 px-3 font-mono text-[11px] text-gblue">${ev.label}</td>
+      <td class="py-2.5 px-4 font-mono tabular text-right">${ev.hoursText}</td>
+    </tr>`).join("");
+
+  document.getElementById("targetMobileList").innerHTML = rows.map(({ x, v, ev }) => `
+    <button type="button" data-id="${x.id}" class="w-full text-left px-4 py-3 space-y-1 ${x.id === o.id ? "bg-gblue/10" : ""}">
+      <div class="flex justify-between"><span class="font-mono text-xs font-medium">${x.id} · ${x.name}</span><span class="font-mono text-[11px] text-gblue">${ev.hoursText}</span></div>
+      <div class="font-mono text-[11px] text-gmuted">Max ${Math.round(v.maxAlt)}° (${v.hoursAbove.toFixed(1)}h) · Tr ${v.transitStr} · ${x.size.toFixed(1)}'</div>
+    </button>`).join("");
+
+  document.querySelectorAll("#targetTableBody tr[data-id], #targetMobileList button[data-id]").forEach(el => {
+    el.addEventListener("click", () => {
+      const found = CATALOG.find(c => c.id === el.dataset.id);
+      if (found) { selectTarget(found); if (window.innerWidth < 1024) setMobileTab("sim"); }
+    });
+  });
+}
+
+function updateAll(refetch = false) {
+  const mA = metrics("A", 1), mB = metrics("B", 1);
+  document.getElementById("headerOpticsBadge").textContent = `${state.setups.A.scope.short} · ${Math.round(mA.effFl)} mm f/${mA.fRatio.toFixed(1)}`;
+  document.getElementById("headerSub").textContent = state.compareEnabled
+    ? `${state.setups.A.scope.short} + ${state.setups.A.cam.short} vs ${state.setups.B.scope.short} + ${state.setups.B.cam.short}`
+    : `${state.setups.A.scope.short} + ${state.setups.A.cam.short}`;
+  document.getElementById("btnViewSoloA").textContent = `${t("solo")} ${state.setups.A.cam.short}`;
+  document.getElementById("btnViewSoloB").textContent = `${t("solo")} ${state.setups.B.cam.short}`;
+  document.getElementById("legendCamA").textContent = `□ ${state.setups.A.cam.short} (${fmtFov(mA.fovW, mA.fovH)})`;
+  document.getElementById("legendCamB").textContent = `□ ${state.setups.B.cam.short} (${fmtFov(mB.fovW, mB.fovH)})`;
+  renderSkyReadouts();
+  renderCard("A");
+  if (state.compareEnabled) renderCard("B");
+  renderCropAndFwhm();
+  renderTargetAndPlanner();
+  if (state.viewMode !== "soloB") drawSingle("A", refetch || !singleImgs.A);
+  if (state.compareEnabled && state.viewMode !== "soloA") drawSingle("B", refetch || !singleImgs.B);
+  renderCombined();
+  if (refetch || !state.combinedImg) fetchCombined(true);
+}
+
+function selectTarget(obj) {
+  state.target = obj; state.panRa = 0; state.panDec = 0;
+  singleImgs.A = null; singleImgs.B = null; state.combinedImg = null;
+  const maxFov = state.compareEnabled ? Math.max(metrics("A", 1).fovW, metrics("B", 1).fovW) : metrics("A", 1).fovW;
+  state.combinedFovDeg = Math.max(0.25, Math.min(8, maxFov * 1.45));
+  updateAll(true);
+}
+
+function applyViewMode(mode) {
+  state.viewMode = state.compareEnabled ? mode : "soloA";
+  sSet(STORAGE_MODE, state.viewMode);
+  document.getElementById("viewModeToggle").classList.toggle("hidden", !state.compareEnabled);
+  document.querySelectorAll("#viewModeToggle button").forEach(b => {
+    const on = b.dataset.view === state.viewMode;
+    b.className = on ? "rounded-full py-1.5 px-2.5 text-[11.5px] font-medium bg-gsurf2 text-gtext" : "rounded-full py-1.5 px-2.5 text-[11.5px] font-medium truncate text-gmuted";
+  });
+  const isComp = state.viewMode === "compare";
+  document.getElementById("dualGrid").className = isComp ? "grid grid-cols-1 lg:grid-cols-2 gap-5" : "grid grid-cols-1 gap-5";
+  document.getElementById("cardCamA").classList.toggle("hidden", state.viewMode === "soloB");
+  document.getElementById("cardCamB").classList.toggle("hidden", !state.compareEnabled || state.viewMode === "soloA");
+  document.getElementById("compareSection").classList.toggle("hidden", !isComp);
+  document.getElementById("mtabAnalysisBtn").classList.toggle("hidden", !isComp);
+  document.getElementById("mobileTabBar").classList.toggle("grid-cols-4", isComp);
+  document.getElementById("mobileTabBar").classList.toggle("grid-cols-3", !isComp);
+  if (!isComp && state.mobileTab === "analysis") setMobileTab("sim");
+  updateAll(false);
+}
+
+function setMobileTab(tab) {
+  const valid = (tab === "analysis" && (!state.compareEnabled || state.viewMode !== "compare")) ? "sim" : tab;
+  state.mobileTab = valid; document.body.dataset.mobileTab = valid;
+  document.querySelectorAll("#mobileTabBar button").forEach(b => {
+    const on = b.dataset.mtab === valid;
+    b.className = on ? "rounded-full py-1.5 px-2 text-[11.5px] font-medium bg-gblue text-[#131314]" : "rounded-full py-1.5 px-2 text-[11.5px] font-medium text-gtext2";
+  });
+  requestAnimationFrame(() => {
+    if (valid === "analysis") { renderCropAndFwhm(); drawPsf(); }
+    else if (valid === "map") { renderCombined(); if (!state.combinedImg) fetchCombined(true); }
+    else if (valid === "sim") { if (state.viewMode !== "soloB") drawSingle("A", !singleImgs.A); if (state.compareEnabled && state.viewMode !== "soloA") drawSingle("B", !singleImgs.B); }
+  });
+}
+
+function applyLang(lang) {
+  state.lang = lang === "en" ? "en" : "it";
+  document.documentElement.lang = state.lang;
+  sSet(STORAGE_LANG, state.lang);
+  document.querySelectorAll(".lang-switch button[data-lang]").forEach(b => {
+    const on = b.dataset.lang === state.lang;
+    b.className = on ? "rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium bg-gsurf2 text-gtext" : "rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium text-gmuted hover:text-gtext";
+  });
+  document.querySelectorAll("[data-i18n]").forEach(el => { const v = t(el.dataset.i18n); if (v) el.textContent = v; });
+  document.getElementById("searchInput").placeholder = t("search_ph");
+  const sp = document.getElementById("seeingPresetSelect");
+  if (sp) {
+    sp.options[0].text = t("seeing_opt_auto");
+    sp.options[1].text = t("seeing_opt_good");
+    sp.options[2].text = t("seeing_opt_avg");
+    sp.options[3].text = t("seeing_opt_poor");
+    sp.options[4].text = t("seeing_opt_custom");
+  }
+  updateAll(false);
+}
+
+// SETUP MODAL HELPERS
+function fillSelectGrouped(selId, list, filterTxt, selectedId, countId) {
+  const sel = document.getElementById(selId), q = (filterTxt || "").trim().toLowerCase();
+  const filtered = list.filter(x => !q || x.brand.toLowerCase().includes(q) || x.name.toLowerCase().includes(q) || (x.sensor || "").toLowerCase().includes(q));
+  const groups = new Map();
+  filtered.forEach(x => { if (!groups.has(x.brand)) groups.set(x.brand, []); groups.get(x.brand).push(x); });
+  let html = `<option value="custom">${t("cfg_custom")}</option>`;
+  [...groups.keys()].sort().forEach(br => {
+    html += `<optgroup label="${br}">` + groups.get(br).map(x => `<option value="${x.id}">${x.name}</option>`).join("") + `</optgroup>`;
+  });
+  sel.innerHTML = html;
+  if (filtered.some(x => x.id === selectedId)) sel.value = selectedId;
+  else if (filtered.length === 1) { sel.value = filtered[0].id; sel.dispatchEvent(new Event("change")); }
+  if (countId) document.getElementById(countId).textContent = `${filtered.length}/${list.length}`;
+}
+
+function loadSetupToForm(key) {
+  const { scope, cam } = state.setups[key];
+  fillSelectGrouped(`cfgScopePreset${key}`, TELESCOPES, "", scope.presetId, `cfgScopeCount${key}`);
+  fillSelectGrouped(`cfgCamPreset${key}`, CAMERAS_DB, "", cam.presetId, `cfgCamCount${key}`);
+  document.getElementById(`cfgScopeName${key}`).value = scope.short;
+  document.getElementById(`cfgAp${key}`).value = scope.ap;
+  document.getElementById(`cfgFl${key}`).value = scope.fl;
+  document.getElementById(`cfgRed${key}`).value = scope.red;
+  document.getElementById(`cfgObs${key}`).value = scope.obs;
+  document.getElementById(`cfgCamName${key}`).value = cam.short;
+  document.getElementById(`cfgSensor${key}`).value = cam.sensor;
+  document.getElementById(`cfgResX${key}`).value = cam.resX;
+  document.getElementById(`cfgResY${key}`).value = cam.resY;
+  document.getElementById(`cfgPx${key}`).value = cam.pxUm;
+  document.getElementById(`cfgWm${key}`).value = cam.wMm;
+  document.getElementById(`cfgHm${key}`).value = cam.hMm;
+  document.getElementById(`cfgBit${key}`).value = cam.bit;
+  document.getElementById(`cfgFw${key}`).value = cam.fw;
+  document.getElementById(`cfgRn${key}`).value = cam.rn;
+  document.getElementById(`cfgQe${key}`).value = cam.qe;
+}
+
+function readSetupFromForm(key) {
+  const ap = Math.max(10, parseFloat(document.getElementById(`cfgAp${key}`).value) || 100);
+  const fl = Math.max(10, parseFloat(document.getElementById(`cfgFl${key}`).value) || 500);
+  const red = Math.max(0.2, parseFloat(document.getElementById(`cfgRed${key}`).value) || 1);
+  const obs = Math.max(0, Math.min(70, parseFloat(document.getElementById(`cfgObs${key}`).value) || 0));
+  const resX = Math.max(100, parseInt(document.getElementById(`cfgResX${key}`).value, 10) || 4000);
+  const resY = Math.max(100, parseInt(document.getElementById(`cfgResY${key}`).value, 10) || 3000);
+  const pxUm = Math.max(0.5, parseFloat(document.getElementById(`cfgPx${key}`).value) || 3.76);
+  const wMm = Math.max(1, parseFloat(document.getElementById(`cfgWm${key}`).value) || +(resX * pxUm / 1000).toFixed(2));
+  const hMm = Math.max(1, parseFloat(document.getElementById(`cfgHm${key}`).value) || +(resY * pxUm / 1000).toFixed(2));
+  return {
+    color: key === "A" ? "#8ab4f8" : "#fdd663",
+    scope: { presetId: document.getElementById(`cfgScopePreset${key}`).value, name: document.getElementById(`cfgScopeName${key}`).value || "Scope", short: document.getElementById(`cfgScopeName${key}`).value || "Scope", ap, fl, red, obs },
+    cam: { presetId: document.getElementById(`cfgCamPreset${key}`).value, name: document.getElementById(`cfgCamName${key}`).value || "Camera", short: document.getElementById(`cfgCamName${key}`).value || "Camera", sensor: document.getElementById(`cfgSensor${key}`).value || "CMOS", resX, resY, pxUm, wMm, hMm, bit: parseInt(document.getElementById(`cfgBit${key}`).value, 10) || 14, fw: parseInt(document.getElementById(`cfgFw${key}`).value, 10) || 50000, rn: parseFloat(document.getElementById(`cfgRn${key}`).value) || 1.5, qe: parseInt(document.getElementById(`cfgQe${key}`).value, 10) || 85 }
+  };
+}
+
+function openSetupModal(isFirst = false) {
+  loadSetupToForm("A"); loadSetupToForm("B");
+  const chk = document.getElementById("cfgCompareCheck");
+  chk.checked = state.compareEnabled;
+  document.getElementById("cfgSetupBWrap").classList.toggle("hidden", !chk.checked);
+  document.getElementById("cfgCompareBadge").textContent = chk.checked ? t("cfg_active") : t("cfg_inactive");
+  document.getElementById("setupCloseBtn").classList.toggle("hidden", isFirst);
+  document.getElementById("setupCancelBtn").classList.toggle("hidden", isFirst);
+  document.getElementById("setupApplyBtn").textContent = isFirst ? t("cfg_apply_start") : t("cfg_apply_edit");
+  document.getElementById("setupModal").classList.remove("hidden");
+}
+
+function init() {
+  // Language toggles
+  document.querySelectorAll(".lang-switch button[data-lang]").forEach(b => b.addEventListener("click", () => applyLang(b.dataset.lang)));
+  // Night mode
+  document.getElementById("nightModeBtn").addEventListener("click", () => {
+    state.nightMode = !state.nightMode;
+    document.documentElement.classList.toggle("night-mode", state.nightMode);
+    sSet(STORAGE_NIGHT, state.nightMode ? "1" : "0");
+  });
+  // Setup Modal bindings
+  ["A", "B"].forEach(k => {
+    document.getElementById(`cfgScopeFilter${k}`).addEventListener("input", e => fillSelectGrouped(`cfgScopePreset${k}`, TELESCOPES, e.target.value, document.getElementById(`cfgScopePreset${k}`).value, `cfgScopeCount${k}`));
+    document.getElementById(`cfgCamFilter${k}`).addEventListener("input", e => fillSelectGrouped(`cfgCamPreset${k}`, CAMERAS_DB, e.target.value, document.getElementById(`cfgCamPreset${k}`).value, `cfgCamCount${k}`));
+    document.getElementById(`cfgScopePreset${k}`).addEventListener("change", e => {
+      const s = TELESCOPES.find(x => x.id === e.target.value); if (!s) return;
+      document.getElementById(`cfgScopeName${k}`).value = s.short; document.getElementById(`cfgAp${k}`).value = s.ap; document.getElementById(`cfgFl${k}`).value = s.fl; document.getElementById(`cfgObs${k}`).value = s.obs;
+    });
+    document.getElementById(`cfgCamPreset${k}`).addEventListener("change", e => {
+      const c = CAMERAS_DB.find(x => x.id === e.target.value); if (!c) return;
+      document.getElementById(`cfgCamName${k}`).value = c.short; document.getElementById(`cfgSensor${k}`).value = c.sensor;
+      document.getElementById(`cfgResX${k}`).value = c.resX; document.getElementById(`cfgResY${k}`).value = c.resY; document.getElementById(`cfgPx${k}`).value = c.pxUm;
+      document.getElementById(`cfgWm${k}`).value = +(c.resX * c.pxUm / 1000).toFixed(2); document.getElementById(`cfgHm${k}`).value = +(c.resY * c.pxUm / 1000).toFixed(2);
+      document.getElementById(`cfgBit${k}`).value = c.bit; document.getElementById(`cfgFw${k}`).value = c.fw; document.getElementById(`cfgRn${k}`).value = c.rn; document.getElementById(`cfgQe${k}`).value = c.qe;
+    });
+    ["ResX", "ResY", "Px"].forEach(f => document.getElementById(`cfg${f}${k}`).addEventListener("input", () => {
+      const rx = parseFloat(document.getElementById(`cfgResX${k}`).value) || 0, ry = parseFloat(document.getElementById(`cfgResY${k}`).value) || 0, px = parseFloat(document.getElementById(`cfgPx${k}`).value) || 0;
+      if (rx && ry && px) { document.getElementById(`cfgWm${k}`).value = +(rx * px / 1000).toFixed(2); document.getElementById(`cfgHm${k}`).value = +(ry * px / 1000).toFixed(2); }
+    }));
+  });
+  document.getElementById("cfgCompareCheck").addEventListener("change", e => {
+    document.getElementById("cfgSetupBWrap").classList.toggle("hidden", !e.target.checked);
+    document.getElementById("cfgCompareBadge").textContent = e.target.checked ? t("cfg_active") : t("cfg_inactive");
+  });
+  document.getElementById("copyScopeAtoBBtn").addEventListener("click", () => {
+    ["ScopePreset", "ScopeName", "Ap", "Fl", "Red", "Obs"].forEach(f => { document.getElementById(`cfg${f}B`).value = document.getElementById(`cfg${f}A`).value; });
+  });
+  document.querySelectorAll("[data-quick-preset]").forEach(btn => btn.addEventListener("click", () => {
+    const p = btn.dataset.quickPreset;
+    if (p === "tec140") { state.setups.A = makeSetup("tec140", "mor_c361000", "#8ab4f8"); state.setups.B = makeSetup("tec140", "qhy_minicam8", "#fdd663"); state.compareEnabled = true; }
+    else if (p === "wideVsGal") { state.setups.A = makeSetup("wo_rc51", "zwo_2600", "#8ab4f8"); state.setups.B = makeSetup("cel_e8", "zwo_2600", "#fdd663"); state.compareEnabled = true; }
+    else if (p === "apo533") { state.setups.A = makeSetup("askar_fra400", "zwo_533", "#8ab4f8"); state.compareEnabled = false; }
+    else if (p === "seestar") { state.setups.A = makeSetup("zwo_s50", "zwo_s50cam", "#8ab4f8"); state.compareEnabled = false; }
+    openSetupModal(false);
+  }));
+  document.getElementById("openSetupBtn").addEventListener("click", () => openSetupModal(false));
+  document.getElementById("setupCloseBtn").addEventListener("click", () => document.getElementById("setupModal").classList.add("hidden"));
+  document.getElementById("setupCancelBtn").addEventListener("click", () => document.getElementById("setupModal").classList.add("hidden"));
+  document.getElementById("setupApplyBtn").addEventListener("click", () => {
+    state.setups.A = readSetupFromForm("A"); state.setups.B = readSetupFromForm("B");
+    state.compareEnabled = document.getElementById("cfgCompareCheck").checked;
+    if (document.getElementById("cfgRememberCheck").checked) sSet(STORAGE_SETUP, JSON.stringify({ compareEnabled: state.compareEnabled, setups: state.setups }));
+    else sDel(STORAGE_SETUP);
+    document.getElementById("setupModal").classList.add("hidden");
+    singleImgs.A = null; singleImgs.B = null; state.combinedImg = null;
+    applyViewMode(state.compareEnabled ? "compare" : "soloA");
+  });
+  document.getElementById("copyShareLinkBtn").addEventListener("click", () => {
+    const payload = btoa(unescape(encodeURIComponent(JSON.stringify({ c: document.getElementById("cfgCompareCheck").checked, A: readSetupFromForm("A"), B: readSetupFromForm("B") }))));
+    const url = `${location.origin}${location.pathname}#setup=${payload}`;
+    navigator.clipboard?.writeText(url).then(() => showToast("Link copiato!")).catch(() => showToast(url));
+  });
+  document.getElementById("clearSavedSetupBtn").addEventListener("click", () => { sDel(STORAGE_SETUP); showToast("Memoria cancellata."); });
+
+  // Main controls
+  document.querySelectorAll("#viewModeToggle button").forEach(b => b.addEventListener("click", () => applyViewMode(b.dataset.view)));
+  document.querySelectorAll("#mobileTabBar button").forEach(b => b.addEventListener("click", () => setMobileTab(b.dataset.mtab)));
+  document.getElementById("mobileSkyToggle").addEventListener("click", () => document.getElementById("skyParamsBody").classList.toggle("hidden"));
+  document.querySelectorAll("button[data-specs-toggle]").forEach(b => b.addEventListener("click", () => {
+    const g = document.getElementById(`specs${b.dataset.specsToggle}`); g.classList.toggle("hidden"); g.classList.toggle("grid");
+  }));
+  const setSqm = v => { state.sqm = Math.max(17, Math.min(22, parseFloat(v) || 21.5)); document.getElementById("sqmNum").value = state.sqm.toFixed(1); document.getElementById("sqmRange").value = state.sqm; updateAll(false); };
+  document.getElementById("sqmNum").addEventListener("change", e => setSqm(e.target.value));
+  document.getElementById("sqmRange").addEventListener("input", e => setSqm(e.target.value));
+  document.getElementById("seeingPresetSelect").addEventListener("change", e => { state.seeingChoice = e.target.value; updateAll(false); });
+  document.getElementById("seeingNum").addEventListener("input", e => { state.seeingVal = parseFloat(e.target.value) || 0; updateAll(false); });
+  document.querySelectorAll("#seeingModeToggle button").forEach(b => b.addEventListener("click", () => {
+    state.seeingMode = b.dataset.mode;
+    document.querySelectorAll("#seeingModeToggle button").forEach(x => x.className = x === b ? "rounded-full px-2.5 text-[11px] font-mono bg-gsurf2 text-gtext font-medium" : "rounded-full px-2.5 text-[11px] font-mono text-gmuted");
+    updateAll(false);
+  }));
+  document.getElementById("filterSelect").addEventListener("change", e => { state.filterMode = e.target.value; updateAll(false); });
+  document.getElementById("snrSelect").addEventListener("change", e => { state.targetSnr = parseInt(e.target.value, 10); updateAll(false); });
+  document.querySelectorAll("#binToggle button").forEach(b => b.addEventListener("click", () => {
+    state.bin = parseInt(b.dataset.bin, 10);
+    document.querySelectorAll("#binToggle button").forEach(x => x.className = x === b ? "rounded-full text-xs font-mono bg-gsurf2 text-gtext font-medium" : "rounded-full text-xs font-mono text-gmuted");
+    updateAll(false);
+  }));
+  document.getElementById("surveySelect").addEventListener("change", e => { state.survey = e.target.value; singleImgs.A = null; singleImgs.B = null; state.combinedImg = null; updateAll(true); });
+
+  // Search (local + SIMBAD)
+  const doSearch = async () => {
+    const q = document.getElementById("searchInput").value.trim(); if (!q) return;
+    const hit = CATALOG.find(o => o.id.toLowerCase().replace(/\s+/g,"") === q.toLowerCase().replace(/\s+/g,"") || o.name.toLowerCase().includes(q.toLowerCase()));
+    if (hit) { selectTarget(hit); return; }
+    try {
+      const r = await fetch(`https://cds.unistra.fr/cgi-bin/nph-sesame/-ox/${encodeURIComponent(q)}`);
+      const doc = new DOMParser().parseFromString(await r.text(), "application/xml");
+      const ra = parseFloat(doc.querySelector("jradeg")?.textContent), dec = parseFloat(doc.querySelector("jdedeg")?.textContent);
+      if (isNaN(ra) || isNaN(dec)) throw 0;
+      selectTarget({ id: q.toUpperCase(), name: doc.querySelector("oname")?.textContent || q, cat: "SIMBAD", type: "DSO", ra, dec, size: 8, sizeMin: 8, mag: null, sb: 23.2, nb: false, note: "Resolved via CDS SIMBAD." });
+    } catch { showToast(`"${q}" not found.`); }
+  };
+  document.getElementById("searchBtn").addEventListener("click", doSearch);
+  document.getElementById("searchInput").addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
+
+  // Planner controls
+  document.getElementById("dateInput").value = state.dateStr;
+  document.getElementById("dateInput").addEventListener("change", e => { state.dateStr = e.target.value; renderTargetAndPlanner(); });
+  document.getElementById("sitePreset").addEventListener("change", e => {
+    if (e.target.value === "custom") return;
+    const [la, lo, sq] = e.target.value.split(",").map(Number);
+    state.lat = la; state.lon = lo; document.getElementById("latInput").value = la; document.getElementById("lonInput").value = lo; setSqm(sq);
+  });
+  document.getElementById("latInput").addEventListener("change", e => { state.lat = parseFloat(e.target.value) || 0; renderTargetAndPlanner(); });
+  document.getElementById("lonInput").addEventListener("change", e => { state.lon = parseFloat(e.target.value) || 0; renderTargetAndPlanner(); });
+  document.getElementById("minAltRange").addEventListener("input", e => { state.minAlt = parseInt(e.target.value, 10); document.getElementById("minAltVal").textContent = `${state.minAlt}°`; renderTargetAndPlanner(); });
+  document.getElementById("typeFilter").addEventListener("change", e => { state.typeFilter = e.target.value; renderTargetAndPlanner(); });
+  const renderChips = () => {
+    document.getElementById("catChips").innerHTML = CATALOG_CATS.map(c => `<button type="button" data-cat="${c}" class="rounded-full border px-3 py-1 font-mono text-xs ${state.enabledCats.has(c) ? "bg-gblue/15 border-gblue/45 text-gblue" : "bg-gbg border-gborder/70 text-gmuted"}">${c}</button>`).join("");
+    document.querySelectorAll("#catChips button").forEach(b => b.addEventListener("click", () => { state.enabledCats.has(b.dataset.cat) ? state.enabledCats.delete(b.dataset.cat) : state.enabledCats.add(b.dataset.cat); renderChips(); renderTargetAndPlanner(); }));
+  };
+  renderChips();
+
+  // Map Pan, Wheel Zoom & 2-Finger Pinch-to-Zoom
+  const wrap = document.getElementById("combinedWrap");
+  const setZoom = f => { state.combinedFovDeg = Math.max(0.05, Math.min(18, f)); renderCombined(); fetchCombined(false); };
+  wrap.addEventListener("wheel", e => { e.preventDefault(); setZoom(state.combinedFovDeg * (e.deltaY > 0 ? 1.22 : 0.82)); }, { passive: false });
+  let drag = false, lx = 0, ly = 0, pinchDist = 0, pinchFov = 0, pmx = 0, pmy = 0;
+  wrap.addEventListener("mousedown", e => { drag = true; lx = e.clientX; ly = e.clientY; });
+  window.addEventListener("mouseup", () => { if (drag) { drag = false; fetchCombined(false); } });
+  window.addEventListener("mousemove", e => {
+    const r = wrap.getBoundingClientRect();
+    if (r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+      const ppd = r.width / state.combinedFovDeg, dec = state.target.dec + state.panDec - (e.clientY - (r.top + r.height / 2)) / ppd;
+      const ra = ((state.target.ra + (state.panRa - (e.clientX - (r.left + r.width / 2)) / ppd) / Math.max(0.05, Math.cos(dec * RAD))) % 360 + 360) % 360;
+      document.getElementById("hudCursor").textContent = `RA ${fmtRA(ra)} · Dec ${fmtDec(dec)}`;
+    }
+    if (!drag || !r.width) return;
+    const ppd = r.width / state.combinedFovDeg;
+    state.panRa += (e.clientX - lx) / ppd; state.panDec += (e.clientY - ly) / ppd; lx = e.clientX; ly = e.clientY; renderCombined();
+  });
+  wrap.addEventListener("touchstart", e => {
+    if (e.touches.length === 2) {
+      drag = false;
+      pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      pinchFov = state.combinedFovDeg;
+      pmx = (e.touches[0].clientX + e.touches[1].clientX) / 2; pmy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    } else if (e.touches.length === 1) {
+      pinchDist = 0; drag = true; lx = e.touches[0].clientX; ly = e.touches[0].clientY;
+    }
+  }, { passive: false });
+  wrap.addEventListener("touchmove", e => {
+    const r = wrap.getBoundingClientRect(); if (!r.width) return;
+    if (e.touches.length === 2 && pinchDist > 0) {
+      e.preventDefault();
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      if (d > 5) state.combinedFovDeg = Math.max(0.05, Math.min(18, pinchFov * (pinchDist / d)));
+      const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2, my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      const ppd = r.width / state.combinedFovDeg;
+      state.panRa += (mx - pmx) / ppd; state.panDec += (my - pmy) / ppd; pmx = mx; pmy = my; renderCombined();
+    } else if (drag && e.touches.length === 1) {
+      e.preventDefault();
+      const ppd = r.width / state.combinedFovDeg;
+      state.panRa += (e.touches[0].clientX - lx) / ppd; state.panDec += (e.touches[0].clientY - ly) / ppd; lx = e.touches[0].clientX; ly = e.touches[0].clientY; renderCombined();
+    }
+  }, { passive: false });
+  wrap.addEventListener("touchend", () => { if (drag || pinchDist) { drag = false; pinchDist = 0; fetchCombined(false); } });
+
+  document.getElementById("zoomInBtn").addEventListener("click", () => setZoom(state.combinedFovDeg * 0.72));
+  document.getElementById("zoomOutBtn").addEventListener("click", () => setZoom(state.combinedFovDeg * 1.38));
+  document.getElementById("presetWideBtn").addEventListener("click", () => { state.panRa = 0; state.panDec = 0; setZoom(Math.max(metrics("A",1).fovW, metrics("B",1).fovW) * 1.6); });
+  document.getElementById("presetCamABtn").addEventListener("click", () => { state.panRa = 0; state.panDec = 0; setZoom(metrics("A",1).fovW * 1.2); });
+  document.getElementById("presetCamBBtn").addEventListener("click", () => { state.panRa = 0; state.panDec = 0; setZoom(metrics("B",1).fovW * 1.2); });
+  document.getElementById("presetObjBtn").addEventListener("click", () => { state.panRa = 0; state.panDec = 0; setZoom(Math.max(0.08, (state.target.size / 60) * 3.2)); });
+  document.getElementById("resetViewBtn").addEventListener("click", () => { state.panRa = 0; state.panDec = 0; renderCombined(); fetchCombined(true); });
+  document.getElementById("toggleReticleBtn").addEventListener("click", () => { state.showReticle = !state.showReticle; updateAll(false); });
+  document.getElementById("stretchRange").addEventListener("input", e => { state.stretch = parseFloat(e.target.value); document.getElementById("stretchVal").textContent = `${state.stretch.toFixed(2)}×`; updateAll(false); });
+  window.addEventListener("resize", () => { renderCombined(); if (state.compareEnabled) drawPsf(); });
+}
+
+window.addEventListener("load", () => {
+  init();
+  if (sGet(STORAGE_NIGHT) === "1") { state.nightMode = true; document.documentElement.classList.add("night-mode"); }
+  let hasSaved = false;
+  if (location.hash.startsWith("#setup=")) {
+    try {
+      const p = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(7)))));
+      if (p.A && p.B) { state.setups.A = p.A; state.setups.B = p.B; state.compareEnabled = !!p.c; hasSaved = true; }
+    } catch {}
+  }
+  if (!hasSaved) {
+    try {
+      const saved = JSON.parse(sGet(STORAGE_SETUP) || "null");
+      if (saved?.setups?.A) { state.setups = saved.setups; state.compareEnabled = !!saved.compareEnabled; hasSaved = true; }
+    } catch {}
+  }
+  applyLang(sGet(STORAGE_LANG) || "it");
+  applyViewMode(state.compareEnabled ? (sGet(STORAGE_MODE) || "compare") : "soloA");
+  selectTarget(CATALOG[0]);
+  if (!hasSaved) openSetupModal(true);
+});
+})();
+</script>
+</body>
+</html>
