@@ -1113,13 +1113,79 @@ function renderTargetAndPlanner() {
     <a class="rounded-full bg-gsurf2 border border-gborder/70 px-3 py-1.5 text-xs font-mono text-gtext2" href="https://aladin.cds.unistra.fr/AladinLite/?target=${o.ra.toFixed(4)}%20${o.dec.toFixed(4)}&fov=1.5" target="_blank" rel="noopener">Aladin ↗</a>
   `;
 
+  const isEn = state.lang === "en";
+  const thFit = document.getElementById("thSetupFit");
+  if (thFit) {
+    thFit.textContent = (state.compareEnabled && state.viewMode === "compare")
+      ? (isEn ? "Best setup" : "Setup ideale")
+      : (isEn ? "Framing" : "Inquadratura");
+  }
+
+  const setupShortLabel = key => {
+    const s = state.setups[key];
+    const sameCam = state.setups.A.cam.short === state.setups.B.cam.short;
+    const sameScope = state.setups.A.scope.short === state.setups.B.scope.short;
+    if (sameCam && !sameScope) return s.scope.short;
+    if (!sameCam && sameScope) return s.cam.short;
+    return `${s.scope.short} + ${s.cam.short}`;
+  };
+
+  const bestSetupForObject = obj => {
+    if (!state.compareEnabled || state.viewMode !== "compare") {
+      const camKey = state.viewMode === "soloB" ? "B" : "A";
+      const m = metrics(camKey, 1);
+      const shortMin = Math.max(0.1, Math.min(m.fovW, m.fovH) * 60);
+      const longMax = Math.max(0.1, Math.max(m.fovW, m.fovH) * 60);
+      const pct = Math.round((obj.size / shortMin) * 100);
+      if (obj.size / longMax > 0.95) return { key: camKey, label: isEn ? "Mosaic / Detail" : "Mosaico / Dett.", cls: "bg-gyellow/15 text-gyellow" };
+      if (pct >= 14 && pct <= 88) return { key: camKey, label: `${isEn ? "Ideal" : "Ideale"} (${pct}%)`, cls: "bg-ggreen/15 text-ggreen" };
+      if (pct < 5) return { key: camKey, label: `${isEn ? "Small" : "Piccolo"} (${pct}%)`, cls: "bg-gsurf2 text-gtext2" };
+      if (pct < 14) return { key: camKey, label: `${isEn ? "Wide" : "Ampio"} (${pct}%)`, cls: "bg-gblue/15 text-gblue" };
+      return { key: camKey, label: `${isEn ? "Tight" : "Stretto"} (${pct}%)`, cls: "bg-gyellow/15 text-gyellow" };
+    }
+
+    const mA = metrics("A", 1), mB = metrics("B", 1);
+    const evalFit = m => {
+      const shortS = Math.max(0.1, Math.min(m.fovW, m.fovH) * 60);
+      const longS = Math.max(0.1, Math.max(m.fovW, m.fovH) * 60);
+      const maj = obj.size, minS = obj.sizeMin || obj.size;
+      const fits = maj <= longS * 0.90 && minS <= shortS * 0.90;
+      const fillShort = maj / shortS, fillLong = maj / longS;
+      return { fits, ideal: fits && (fillShort >= 0.16 || fillLong >= 0.25) && fillLong <= 0.88 };
+    };
+
+    const fA = evalFit(mA), fB = evalFit(mB);
+    const areaDiff = Math.abs(mA.areaDeg2 - mB.areaDeg2) / Math.max(mA.areaDeg2, mB.areaDeg2, 1e-6);
+    const wideKey = mA.areaDeg2 >= mB.areaDeg2 ? "A" : "B";
+    const narrowKey = wideKey === "A" ? "B" : "A";
+    const pick = k => ({
+      key: k,
+      label: setupShortLabel(k),
+      cls: k === "A" ? "bg-gblue/15 text-gblue" : "bg-gyellow/15 text-gyellow"
+    });
+
+    if (areaDiff < 0.05 || (fA.ideal && fB.ideal)) {
+      return { key: "both", label: isEn ? "Both" : "Entrambi", cls: "bg-ggreen/15 text-ggreen" };
+    }
+    if (fA.ideal && !fB.ideal) return pick("A");
+    if (fB.ideal && !fA.ideal) return pick("B");
+    if (fA.fits && !fB.fits) return pick("A");
+    if (fB.fits && !fA.fits) return pick("B");
+    if (!fA.fits && !fB.fits) return pick(wideKey);
+    return pick(narrowKey);
+  };
+
   const rows = CATALOG.filter(x => state.enabledCats.has(x.cat) && (state.typeFilter === "ALL" || x.type === state.typeFilter))
-    .map(x => ({ x, v: computeNightVis(x), ev: evalSetup(state.viewMode === "soloB" ? "B" : "A", x) }))
+    .map(x => {
+      const fit = bestSetupForObject(x);
+      const evalKey = state.viewMode === "soloA" ? "A" : (state.viewMode === "soloB" ? "B" : (fit.key === "B" ? "B" : "A"));
+      return { x, v: computeNightVis(x), fit, ev: evalSetup(evalKey, x) };
+    })
     .filter(r => r.v.hoursAbove > 0)
     .sort((a, b) => (b.v.hoursAbove * 10 + b.v.maxAlt) - (a.v.hoursAbove * 10 + a.v.maxAlt));
 
   document.getElementById("countOut").textContent = `${rows.length}`;
-  document.getElementById("targetTableBody").innerHTML = rows.map(({ x, v, ev }) => `
+  document.getElementById("targetTableBody").innerHTML = rows.map(({ x, v, fit, ev }) => `
     <tr data-id="${x.id}" class="cursor-pointer ${x.id === o.id ? "bg-gblue/10" : "hover:bg-gsurf2/60"}">
       <td class="py-2.5 px-4"><div class="font-mono font-medium">${x.id}</div><div class="text-[11px] text-gmuted">${x.name}</div></td>
       <td class="py-2.5 px-3 font-mono text-gtext2">${x.cat}</td>
@@ -1128,14 +1194,20 @@ function renderTargetAndPlanner() {
       <td class="py-2.5 px-3 font-mono tabular">${Math.round(v.maxAlt)}°</td>
       <td class="py-2.5 px-3 font-mono tabular">${v.hoursAbove.toFixed(1)} h</td>
       <td class="py-2.5 px-3 font-mono tabular">${v.transitStr}</td>
-      <td class="py-2.5 px-3 font-mono text-[11px] text-gblue">${ev.label}</td>
+      <td class="py-2.5 px-3"><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full whitespace-nowrap ${fit.cls}">${fit.label}</span></td>
       <td class="py-2.5 px-4 font-mono tabular text-right">${ev.hoursText}</td>
     </tr>`).join("");
 
-  document.getElementById("targetMobileList").innerHTML = rows.map(({ x, v, ev }) => `
-    <button type="button" data-id="${x.id}" class="w-full text-left px-4 py-3 space-y-1 ${x.id === o.id ? "bg-gblue/10" : ""}">
-      <div class="flex justify-between"><span class="font-mono text-xs font-medium">${x.id} · ${x.name}</span><span class="font-mono text-[11px] text-gblue">${ev.hoursText}</span></div>
-      <div class="font-mono text-[11px] text-gmuted">Max ${Math.round(v.maxAlt)}° (${v.hoursAbove.toFixed(1)}h) · Tr ${v.transitStr} · ${x.size.toFixed(1)}'</div>
+  document.getElementById("targetMobileList").innerHTML = rows.map(({ x, v, fit, ev }) => `
+    <button type="button" data-id="${x.id}" class="w-full text-left px-4 py-3 space-y-1.5 ${x.id === o.id ? "bg-gblue/10" : ""}">
+      <div class="flex items-start justify-between gap-2">
+        <div class="font-mono text-xs font-medium truncate">${x.id} · ${x.name}</div>
+        <span class="font-mono text-[10.5px] px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 ${fit.cls}">${fit.label}</span>
+      </div>
+      <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-gmuted tabular">
+        <span>Max ${Math.round(v.maxAlt)}° (${v.hoursAbove.toFixed(1)}h) · Tr ${v.transitStr} · ${x.size.toFixed(1)}'</span>
+        <span class="text-gtext shrink-0">${ev.hoursText}</span>
+      </div>
     </button>`).join("");
 
   document.querySelectorAll("#targetTableBody tr[data-id], #targetMobileList button[data-id]").forEach(el => {
