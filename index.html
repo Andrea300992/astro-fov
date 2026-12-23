@@ -532,6 +532,7 @@
         </select>
       </div>
     </div>
+    <div id="monthsRow" class="px-4 sm:px-5 py-2.5 border-b border-gborder/70 flex flex-wrap items-center gap-1.5"></div>
     <div id="catChips" class="px-4 sm:px-5 py-2.5 border-b border-gborder/70 flex flex-wrap gap-1.5"></div>
     <div id="targetMobileList" class="md:hidden divide-y divide-gborder/60 max-h-[60vh] overflow-y-auto"></div>
     <div class="hidden md:block overflow-x-auto max-h-[420px] overflow-y-auto">
@@ -576,6 +577,7 @@ const I18N = {
     crop_diag_lbl: "Fattore di crop diagonale", crop_used_lbl: "Porzione campo utilizzata",
     map_zoom_obj: "Zoom Oggetto", map_reticle: "Riquadri", map_loading: "Ricarico immagine ad alta risoluzione…", map_center: "Centra",
     plan_heading: "Pianificatore & Oggetti Consigliati", plan_site: "Sito osservativo", plan_lat: "Latitudine (° N)", plan_lon: "Longitudine (° E)", plan_gps: "Usa GPS", plan_date: "Data", plan_minalt: "Altezza min.", plan_type: "Tipologia",
+    plan_period: "Periodo:", plan_all_months: "Tutti", plan_reset_months: "Reset",
     th_obj: "Oggetto", th_cat: "Catalogo", th_type: "Tipo", th_size: "Dim.", th_alt: "Alt. Max", th_hrs: "Ore > min", th_tr: "Transito", th_snr: "Stima SNR",
     cfg_setup_a: "Setup Principale (A)", cfg_setup_b: "Setup di Confronto (B)", cfg_scope_lbl: "Telescopio / Obiettivo (per brand)", cfg_cam_lbl: "Camera / Sensore (per brand)",
     cfg_disp_name: "Nome", cfg_aperture: "Diametro (mm)", cfg_focal: "Focale (mm)", cfg_reducer: "Riduttore / Barlow", cfg_obs: "Ostruzione (%)",
@@ -595,6 +597,7 @@ const I18N = {
     crop_diag_lbl: "Diagonal crop factor", crop_used_lbl: "Sensor area used",
     map_zoom_obj: "Zoom Target", map_reticle: "Overlays", map_loading: "Loading high-res sky image…", map_center: "Center",
     plan_heading: "Night Planner & Recommended Targets", plan_site: "Observing site", plan_lat: "Latitude (° N)", plan_lon: "Longitude (° E)", plan_gps: "Use GPS", plan_date: "Date", plan_minalt: "Min. altitude", plan_type: "Object type",
+    plan_period: "Period:", plan_all_months: "All", plan_reset_months: "Reset",
     th_obj: "Target", th_cat: "Catalog", th_type: "Type", th_size: "Size", th_alt: "Max Alt.", th_hrs: "Hrs > min", th_tr: "Transit", th_snr: "Est. SNR",
     cfg_setup_a: "Primary Setup (A)", cfg_setup_b: "Comparison Setup (B)", cfg_scope_lbl: "Telescope / Lens (by brand)", cfg_cam_lbl: "Camera / Sensor (by brand)",
     cfg_disp_name: "Name", cfg_aperture: "Aperture (mm)", cfg_focal: "Focal (mm)", cfg_reducer: "Reducer / Barlow", cfg_obs: "Obstruction (%)",
@@ -688,6 +691,8 @@ const CAMERAS_DB = [
 ];
 
 const CATALOG_CATS = ["NGC", "IC", "Sh2", "LDN", "Abell", "Barnard", "Arp", "Messier"];
+const MONTHS_IT = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const CATALOG = [
   { id: "NGC 1514", name: "Crystal Ball Nebula", cat: "NGC", type: "Planetaria", ra: 62.32083, dec: 30.77583, size: 2.2, sizeMin: 2.0, mag: 10.9, sb: 23.0, nb: true, note: "Double shell OIII/Hα planetary nebula." },
   { id: "NGC 3587", name: "Owl Nebula", cat: "NGC", type: "Planetaria", ra: 168.7, dec: 55.01917, size: 3.4, sizeMin: 3.3, mag: 9.9, sb: 22.8, nb: true, note: "Round planetary with faint OIII outer halo." },
@@ -758,6 +763,7 @@ const state = {
   bin: 1,
   lat: 38.1656, lon: -2.3292,
   dateStr: new Date().toISOString().slice(0, 10),
+  selectedMonths: new Set([parseInt(new Date().toISOString().slice(5, 7), 10) - 1]),
   minAlt: 30,
   typeFilter: "ALL",
   enabledCats: new Set(CATALOG_CATS.filter(c => c !== "Messier")),
@@ -844,8 +850,8 @@ function sqmToBortle(sqm) {
 }
 
 // EPHEMERIS
-function computeNightVis(obj) {
-  const p = state.dateStr.split("-").map(Number);
+function computeNightVis(obj, dateStrOverride = state.dateStr) {
+  const p = (dateStrOverride || state.dateStr).split("-").map(Number);
   const base = Date.UTC(p[0], p[1] - 1, p[2], 12, 0, 0) - (state.lon / 15) * 3600000;
   let maxAlt = -90, hoursAbove = 0, dark = 0, bestHa = 999, trMs = null;
   for (let i = 0; i < 96; i++) {
@@ -867,6 +873,87 @@ function computeNightVis(obj) {
   }
   const d = trMs ? new Date(trMs) : null;
   return { maxAlt, hoursAbove, darkHours: dark * 0.25, transitStr: d ? `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}` : "—" };
+}
+
+function monthNames() { return state.lang === "en" ? MONTHS_EN : MONTHS_IT; }
+
+function computeMultiMonthVis(obj) {
+  const parts = state.dateStr.split("-").map(Number);
+  const year = parts[0] || new Date().getFullYear();
+  const dateMonth = (parts[1] || 1) - 1;
+  const sel = [...state.selectedMonths].sort((a, b) => a - b);
+  if (sel.length === 0) {
+    const v = computeNightVis(obj, state.dateStr);
+    return { ...v, bestMonthIdx: dateMonth, visMonthIdxs: v.hoursAbove > 0 ? [dateMonth] : [], totalMonths: 1 };
+  }
+  let best = null;
+  const visMonthIdxs = [];
+  for (const m of sel) {
+    const dStr = (sel.length === 1 && m === dateMonth)
+      ? state.dateStr
+      : `${year}-${String(m + 1).padStart(2, "0")}-15`;
+    const v = computeNightVis(obj, dStr);
+    if (v.hoursAbove > 0) visMonthIdxs.push(m);
+    if (!best || v.hoursAbove > best.v.hoursAbove || (v.hoursAbove === best.v.hoursAbove && v.maxAlt > best.v.maxAlt)) {
+      best = { m, v };
+    }
+  }
+  return { ...best.v, bestMonthIdx: best.m, visMonthIdxs, totalMonths: sel.length };
+}
+
+function renderMonthsBar() {
+  const row = document.getElementById("monthsRow");
+  if (!row) return;
+  const mNames = monthNames();
+  const allOn = state.selectedMonths.size === 12;
+  const chipCls = on => on
+    ? "rounded-full border px-2.5 py-0.5 font-mono text-[11px] bg-gblue/15 border-gblue/45 text-gblue font-medium transition-colors"
+    : "rounded-full border px-2.5 py-0.5 font-mono text-[11px] bg-gbg border-gborder/70 text-gmuted hover:text-gtext transition-colors";
+  row.innerHTML = `<span class="text-[11px] text-gmuted mr-1">${t("plan_period")}</span>`
+    + mNames.map((lbl, idx) => `<button type="button" data-month="${idx}" class="${chipCls(state.selectedMonths.has(idx))}">${lbl}</button>`).join("")
+    + `<span class="h-3.5 w-px bg-gborder/70 mx-1"></span>`
+    + `<button type="button" data-month-act="all" class="${chipCls(allOn)}">${t("plan_all_months")}</button>`
+    + `<button type="button" data-month-act="reset" class="rounded-full border px-2.5 py-0.5 font-mono text-[11px] bg-gbg border-gborder/70 text-gmuted hover:text-gtext transition-colors">${t("plan_reset_months")}</button>`;
+
+  row.querySelectorAll("button[data-month]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const m = parseInt(btn.dataset.month, 10);
+      if (state.selectedMonths.has(m)) {
+        if (state.selectedMonths.size === 1) {
+          showToast(state.lang === "en" ? "Select at least one month." : "Seleziona almeno un mese.");
+          return;
+        }
+        state.selectedMonths.delete(m);
+      } else {
+        state.selectedMonths.add(m);
+      }
+      if (state.selectedMonths.size === 1) {
+        const only = [...state.selectedMonths][0];
+        const yr = parseInt(state.dateStr.split("-")[0], 10) || new Date().getFullYear();
+        const curM = (parseInt(state.dateStr.split("-")[1], 10) || 1) - 1;
+        if (only !== curM) {
+          state.dateStr = `${yr}-${String(only + 1).padStart(2, "0")}-15`;
+          document.getElementById("dateInput").value = state.dateStr;
+        }
+      }
+      renderMonthsBar();
+      renderTargetAndPlanner();
+    });
+  });
+  row.querySelectorAll("button[data-month-act]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (btn.dataset.monthAct === "all") {
+        state.selectedMonths = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+      } else {
+        const todayIso = new Date().toISOString().slice(0, 10);
+        state.dateStr = todayIso;
+        document.getElementById("dateInput").value = todayIso;
+        state.selectedMonths = new Set([parseInt(todayIso.slice(5, 7), 10) - 1]);
+      }
+      renderMonthsBar();
+      renderTargetAndPlanner();
+    });
+  });
 }
 
 // SUITABILITY & SNR
@@ -1093,7 +1180,8 @@ function renderSkyReadouts() {
 }
 
 function renderTargetAndPlanner() {
-  const o = state.target, vis = computeNightVis(o);
+  const o = state.target, vis = computeMultiMonthVis(o);
+  const mNames = monthNames();
   document.getElementById("tId").textContent = o.id;
   document.getElementById("tName").textContent = o.name;
   document.getElementById("tCat").textContent = o.cat;
@@ -1103,7 +1191,9 @@ function renderTargetAndPlanner() {
   document.getElementById("tDec").textContent = fmtDec(o.dec);
   document.getElementById("tSize").textContent = `${o.size.toFixed(1)}' × ${(o.sizeMin || o.size).toFixed(1)}'`;
   document.getElementById("tMag").textContent = `${o.mag ? o.mag.toFixed(1) : "—"} / ${o.sb.toFixed(1)}`;
-  document.getElementById("tMaxAlt").textContent = vis.maxAlt > -80 ? `${Math.round(vis.maxAlt)}° (${vis.hoursAbove.toFixed(1)}h)` : "—";
+  document.getElementById("tMaxAlt").textContent = vis.maxAlt > -80
+    ? `${Math.round(vis.maxAlt)}° (${vis.hoursAbove.toFixed(1)}h${vis.totalMonths > 1 && vis.hoursAbove > 0 ? " · " + mNames[vis.bestMonthIdx] : ""})`
+    : "—";
   document.getElementById("tTransit").textContent = vis.transitStr;
 
   const q = encodeURIComponent(o.id), mA = metrics("A", 1);
@@ -1179,36 +1269,60 @@ function renderTargetAndPlanner() {
     .map(x => {
       const fit = bestSetupForObject(x);
       const evalKey = state.viewMode === "soloA" ? "A" : (state.viewMode === "soloB" ? "B" : (fit.key === "B" ? "B" : "A"));
-      return { x, v: computeNightVis(x), fit, ev: evalSetup(evalKey, x) };
+      return { x, v: computeMultiMonthVis(x), fit, ev: evalSetup(evalKey, x) };
     })
     .filter(r => r.v.hoursAbove > 0)
     .sort((a, b) => (b.v.hoursAbove * 10 + b.v.maxAlt) - (a.v.hoursAbove * 10 + a.v.maxAlt));
 
-  document.getElementById("countOut").textContent = `${rows.length}`;
-  document.getElementById("targetTableBody").innerHTML = rows.map(({ x, v, fit, ev }) => `
+  const fmtMonthsSub = v => {
+    if (v.totalMonths <= 1 || v.visMonthIdxs.length === 0) return { short: "", full: "" };
+    const full = v.visMonthIdxs.map(i => mNames[i]).join(", ");
+    const short = v.visMonthIdxs.length <= 3
+      ? v.visMonthIdxs.map(i => mNames[i]).join(" · ")
+      : `${mNames[v.bestMonthIdx]} (${v.visMonthIdxs.length}/${v.totalMonths})`;
+    return { short, full };
+  };
+  const moLbl = isEn ? "mo" : "mesi";
+  document.getElementById("countOut").textContent = state.selectedMonths.size > 1
+    ? `${rows.length} · ${state.selectedMonths.size} ${moLbl}`
+    : `${rows.length}`;
+  const nwEl = document.getElementById("nightWindowOut");
+  if (nwEl) {
+    nwEl.textContent = state.selectedMonths.size > 1
+      ? `${state.selectedMonths.size} ${moLbl}`
+      : (rows.length > 0 ? `~${rows[0].v.darkHours.toFixed(1)} h` : "");
+  }
+
+  document.getElementById("targetTableBody").innerHTML = rows.map(({ x, v, fit, ev }) => {
+    const ms = fmtMonthsSub(v);
+    return `
     <tr data-id="${x.id}" class="cursor-pointer ${x.id === o.id ? "bg-gblue/10" : "hover:bg-gsurf2/60"}">
       <td class="py-2.5 px-4"><div class="font-mono font-medium">${x.id}</div><div class="text-[11px] text-gmuted">${x.name}</div></td>
       <td class="py-2.5 px-3 font-mono text-gtext2">${x.cat}</td>
       <td class="py-2.5 px-3 text-gtext2">${x.type}</td>
       <td class="py-2.5 px-3 font-mono tabular">${x.size.toFixed(1)}'</td>
       <td class="py-2.5 px-3 font-mono tabular">${Math.round(v.maxAlt)}°</td>
-      <td class="py-2.5 px-3 font-mono tabular">${v.hoursAbove.toFixed(1)} h</td>
+      <td class="py-2.5 px-3 font-mono tabular"${ms.full ? ` title="${ms.full}"` : ""}><div>${v.hoursAbove.toFixed(1)} h</div>${ms.short ? `<div class="text-[10px] text-gblue/90 whitespace-nowrap">${ms.short}</div>` : ""}</td>
       <td class="py-2.5 px-3 font-mono tabular">${v.transitStr}</td>
       <td class="py-2.5 px-3"><span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full whitespace-nowrap ${fit.cls}">${fit.label}</span></td>
       <td class="py-2.5 px-4 font-mono tabular text-right">${ev.hoursText}</td>
-    </tr>`).join("");
+    </tr>`;
+  }).join("");
 
-  document.getElementById("targetMobileList").innerHTML = rows.map(({ x, v, fit, ev }) => `
+  document.getElementById("targetMobileList").innerHTML = rows.map(({ x, v, fit, ev }) => {
+    const ms = fmtMonthsSub(v);
+    return `
     <button type="button" data-id="${x.id}" class="w-full text-left px-4 py-3 space-y-1.5 ${x.id === o.id ? "bg-gblue/10" : ""}">
       <div class="flex items-start justify-between gap-2">
         <div class="font-mono text-xs font-medium truncate">${x.id} · ${x.name}</div>
         <span class="font-mono text-[10.5px] px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 ${fit.cls}">${fit.label}</span>
       </div>
       <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-gmuted tabular">
-        <span>Max ${Math.round(v.maxAlt)}° (${v.hoursAbove.toFixed(1)}h) · Tr ${v.transitStr} · ${x.size.toFixed(1)}'</span>
+        <span class="truncate">Max ${Math.round(v.maxAlt)}° (${v.hoursAbove.toFixed(1)}h) · Tr ${v.transitStr} · ${x.size.toFixed(1)}'${ms.short ? ` · ${ms.short}` : ""}</span>
         <span class="text-gtext shrink-0">${ev.hoursText}</span>
       </div>
-    </button>`).join("");
+    </button>`;
+  }).join("");
 
   document.querySelectorAll("#targetTableBody tr[data-id], #targetMobileList button[data-id]").forEach(el => {
     el.addEventListener("click", () => {
@@ -1299,6 +1413,7 @@ function applyLang(lang) {
     sp.options[3].text = t("seeing_opt_poor");
     sp.options[4].text = t("seeing_opt_custom");
   }
+  renderMonthsBar();
   updateAll(false);
 }
 
@@ -1476,7 +1591,14 @@ function init() {
 
   // Planner controls
   document.getElementById("dateInput").value = state.dateStr;
-  document.getElementById("dateInput").addEventListener("change", e => { state.dateStr = e.target.value; renderTargetAndPlanner(); });
+  document.getElementById("dateInput").addEventListener("change", e => {
+    if (!e.target.value) return;
+    state.dateStr = e.target.value;
+    state.selectedMonths = new Set([parseInt(e.target.value.slice(5, 7), 10) - 1]);
+    renderMonthsBar();
+    renderTargetAndPlanner();
+  });
+  renderMonthsBar();
   document.getElementById("sitePreset").addEventListener("change", e => {
     if (e.target.value === "custom") return;
     const [la, lo, sq] = e.target.value.split(",").map(Number);
