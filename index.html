@@ -621,6 +621,9 @@ const STORAGE_NIGHT = "astro_fov_u_night";
 const STORAGE_LANG     = "astro_fov_u_lang";
 const STORAGE_OBJLABEL       = "astro_fov_u_objlabel";
 const STORAGE_DEFAULT_TARGET = "astro_fov_u_default_target";
+const MIN_COMBINED_FOV = 0.05;
+const MAX_COMBINED_FOV_BASE = 140;
+const MAX_COMBINED_FOV_ABS = 160;
 
 const I18N = {
   it: {
@@ -1038,8 +1041,38 @@ function escHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 function tanFocalPx(fovWDeg, widthPx) {
-  const clamped = Math.max(0.01, Math.min(89, fovWDeg));
+  const clamped = Math.max(0.01, Math.min(170, fovWDeg));
   return (widthPx / 2) / Math.tan((clamped * RAD) / 2);
+}
+function getMaxCombinedFov() {
+  const mA = metrics("A", 1);
+  const showB = state.compareEnabled && state.viewMode !== "soloA";
+  const wideW = showB ? Math.max(mA.fovW, metrics("B", 1).fovW) : mA.fovW;
+  const wideH = showB ? Math.max(mA.fovH, metrics("B", 1).fovH) : mA.fovH;
+  const needed = Math.max(wideW, wideH) * 1.35;
+  return Math.max(MAX_COMBINED_FOV_BASE, Math.min(MAX_COMBINED_FOV_ABS, needed));
+}
+function fitFrameFovDeg(fovWDeg, fovHDeg, margin = 1.35) {
+  const wrap = document.getElementById("combinedWrap");
+  const asp = (wrap && wrap.clientWidth > 0 && wrap.clientHeight > 0)
+    ? (wrap.clientWidth / wrap.clientHeight)
+    : 1.5;
+  const halfW = Math.tan((Math.min(168, fovWDeg) * RAD) / 2);
+  const halfH = Math.tan((Math.min(168, fovHDeg) * RAD) / 2);
+  const neededHalfW = Math.max(halfW, halfH * asp) * margin;
+  return Math.max(MIN_COMBINED_FOV, Math.min(getMaxCombinedFov(), 2 * Math.atan(neededHalfW) * DEG));
+}
+function getDefaultCombinedFov(margin = 1.45) {
+  const mA = metrics("A", 1);
+  if (state.compareEnabled && state.viewMode === "compare") {
+    const mB = metrics("B", 1);
+    return Math.max(fitFrameFovDeg(mA.fovW, mA.fovH, margin), fitFrameFovDeg(mB.fovW, mB.fovH, margin));
+  }
+  if (state.compareEnabled && state.viewMode === "soloB") {
+    const mB = metrics("B", 1);
+    return fitFrameFovDeg(mB.fovW, mB.fovH, margin);
+  }
+  return fitFrameFovDeg(mA.fovW, mA.fovH, margin);
 }
 function skyToTan(raDeg, decDeg, ra0Deg, dec0Deg, fovWDeg, widthPx) {
   const r0 = ra0Deg * RAD, d0 = dec0Deg * RAD;
@@ -1285,7 +1318,9 @@ function renderCombined() {
       const hA = 2 * Math.tan((mA.fovH * RAD) / 2) * fCur;
       ctx.strokeStyle = "#8ab4f8"; ctx.lineWidth = 1.8 * dpr; ctx.strokeRect(tx - wA / 2, ty - hA / 2, wA, hA);
       ctx.font = `500 ${11 * dpr}px 'JetBrains Mono', monospace`; ctx.fillStyle = "#8ab4f8";
-      ctx.fillText(`${state.setups.A.cam.short} (${fmtFov(mA.fovW, mA.fovH)})`, tx - wA / 2 + 5 * dpr, ty - hA / 2 - 5 * dpr);
+      const lblAx = Math.max(8 * dpr, tx - wA / 2 + 5 * dpr);
+      const lblAy = Math.max(15 * dpr, Math.min(ch - 42 * dpr, ty - hA / 2 - 5 * dpr));
+      ctx.fillText(`${state.setups.A.cam.short} (${fmtFov(mA.fovW, mA.fovH)})`, lblAx, lblAy);
     }
     if (state.compareEnabled && state.viewMode !== "soloA") {
       const mB = metrics("B", 1);
@@ -1293,7 +1328,9 @@ function renderCombined() {
       const hB = 2 * Math.tan((mB.fovH * RAD) / 2) * fCur;
       ctx.strokeStyle = "#fdd663"; ctx.lineWidth = 1.8 * dpr; ctx.strokeRect(tx - wB / 2, ty - hB / 2, wB, hB);
       ctx.font = `500 ${11 * dpr}px 'JetBrains Mono', monospace`; ctx.fillStyle = "#fdd663";
-      ctx.fillText(`${state.setups.B.cam.short} (${fmtFov(mB.fovW, mB.fovH)})`, tx - wB / 2 + 5 * dpr, ty - hB / 2 - 5 * dpr);
+      const lblBx = Math.max(8 * dpr, tx - wB / 2 + 5 * dpr);
+      const lblBy = Math.max(15 * dpr, Math.min(ch - 42 * dpr, ty - hB / 2 - 5 * dpr));
+      ctx.fillText(`${state.setups.B.cam.short} (${fmtFov(mB.fovW, mB.fovH)})`, lblBx, lblBy);
     }
     // Target name pill positioned cleanly around the green dashed ellipse
     const inView = (tx + rx > 0 && tx - rx < cw && ty + ry > 0 && ty - ry < ch);
@@ -1732,15 +1769,26 @@ function renderTargetAndPlanner() {
 }
 
 function updateAll(refetch = false) {
-  const mA = metrics("A", 1), mB = metrics("B", 1);
+  const mA = metrics("A", 1);
+  const showA = state.viewMode !== "soloB";
+  const showB = state.compareEnabled && state.viewMode !== "soloA";
   document.getElementById("headerOpticsBadge").textContent = `${state.setups.A.scope.short} · ${Math.round(mA.effFl)} mm f/${mA.fRatio.toFixed(1)}`;
   document.getElementById("headerSub").textContent = state.compareEnabled
     ? `${state.setups.A.scope.short} + ${state.setups.A.cam.short} vs ${state.setups.B.scope.short} + ${state.setups.B.cam.short}`
     : `${state.setups.A.scope.short} + ${state.setups.A.cam.short}`;
   document.getElementById("btnViewSoloA").textContent = `${t("solo")} ${state.setups.A.cam.short}`;
-  document.getElementById("btnViewSoloB").textContent = `${t("solo")} ${state.setups.B.cam.short}`;
   document.getElementById("legendCamA").textContent = `□ ${state.setups.A.cam.short} (${fmtFov(mA.fovW, mA.fovH)})`;
-  document.getElementById("legendCamB").textContent = `□ ${state.setups.B.cam.short} (${fmtFov(mB.fovW, mB.fovH)})`;
+  document.getElementById("legendCamA").classList.toggle("hidden", !showA);
+  document.getElementById("presetCamABtn").classList.toggle("hidden", !showA);
+  if (state.compareEnabled) {
+    const mB = metrics("B", 1);
+    document.getElementById("btnViewSoloB").textContent = `${t("solo")} ${state.setups.B.cam.short}`;
+    document.getElementById("legendCamB").textContent = `□ ${state.setups.B.cam.short} (${fmtFov(mB.fovW, mB.fovH)})`;
+  } else {
+    document.getElementById("legendCamB").textContent = "";
+  }
+  document.getElementById("legendCamB").classList.toggle("hidden", !showB);
+  document.getElementById("presetCamBBtn").classList.toggle("hidden", !showB);
   renderSkyReadouts();
   renderCard("A");
   if (state.compareEnabled) renderCard("B");
@@ -1767,8 +1815,7 @@ function selectTarget(obj, opts = {}) {
   singleImgs.A = null; singleImgs.B = null;
   if (!keepCombinedImg) { state.combinedImg = null; state.combinedMeta = null; }
   if (!keepZoom) {
-    const maxFov = state.compareEnabled ? Math.max(metrics("A", 1).fovW, metrics("B", 1).fovW) : metrics("A", 1).fovW;
-    state.combinedFovDeg = Math.max(0.25, Math.min(8, maxFov * 1.45));
+    state.combinedFovDeg = Math.max(0.25, getDefaultCombinedFov(1.45));
   }
   updateAll(true);
 }
@@ -2001,7 +2048,8 @@ async function pickMapPoint(ra, dec) {
 }
 
 function applyViewMode(mode) {
-  state.viewMode = state.compareEnabled ? mode : "soloA";
+  const validModes = ["compare", "soloA", "soloB"];
+  state.viewMode = state.compareEnabled ? (validModes.includes(mode) ? mode : "compare") : "soloA";
   sSet(STORAGE_MODE, state.viewMode);
   document.getElementById("viewModeToggle").classList.toggle("hidden", !state.compareEnabled);
   document.querySelectorAll("#viewModeToggle button").forEach(b => {
@@ -2009,9 +2057,15 @@ function applyViewMode(mode) {
     b.className = on ? "rounded-full py-1.5 px-2.5 text-[11.5px] font-medium bg-gsurf2 text-gtext" : "rounded-full py-1.5 px-2.5 text-[11.5px] font-medium truncate text-gmuted";
   });
   const isComp = state.viewMode === "compare";
+  const showA = state.viewMode !== "soloB";
+  const showB = state.compareEnabled && state.viewMode !== "soloA";
   document.getElementById("dualGrid").className = isComp ? "grid grid-cols-1 lg:grid-cols-2 gap-5" : "grid grid-cols-1 gap-5";
-  document.getElementById("cardCamA").classList.toggle("hidden", state.viewMode === "soloB");
-  document.getElementById("cardCamB").classList.toggle("hidden", !state.compareEnabled || state.viewMode === "soloA");
+  document.getElementById("cardCamA").classList.toggle("hidden", !showA);
+  document.getElementById("cardCamB").classList.toggle("hidden", !showB);
+  document.getElementById("presetCamABtn").classList.toggle("hidden", !showA);
+  document.getElementById("presetCamBBtn").classList.toggle("hidden", !showB);
+  document.getElementById("legendCamA").classList.toggle("hidden", !showA);
+  document.getElementById("legendCamB").classList.toggle("hidden", !showB);
   document.getElementById("compareSection").classList.toggle("hidden", !isComp);
   document.getElementById("mtabAnalysisBtn").classList.toggle("hidden", !isComp);
   document.getElementById("mobileTabBar").classList.toggle("grid-cols-4", isComp);
@@ -2253,11 +2307,15 @@ function init() {
     if (document.getElementById("cfgRememberCheck").checked) sSet(STORAGE_SETUP, JSON.stringify({ compareEnabled: state.compareEnabled, setups: state.setups }));
     else sDel(STORAGE_SETUP);
     document.getElementById("setupModal").classList.add("hidden");
-    singleImgs.A = null; singleImgs.B = null; state.combinedImg = null;
-    applyViewMode(state.compareEnabled ? "compare" : "soloA");
+    singleImgs.A = null; singleImgs.B = null; state.combinedImg = null; state.combinedMeta = null;
+    state.viewMode = state.compareEnabled ? "compare" : "soloA";
+    state.combinedFovDeg = Math.max(0.25, getDefaultCombinedFov(1.45));
+    applyViewMode(state.viewMode);
   });
   document.getElementById("copyShareLinkBtn").addEventListener("click", () => {
-    const payload = btoa(unescape(encodeURIComponent(JSON.stringify({ c: document.getElementById("cfgCompareCheck").checked, A: readSetupFromForm("A"), B: readSetupFromForm("B") }))));
+    const cmp = document.getElementById("cfgCompareCheck").checked;
+    const shareObj = cmp ? { c: true, A: readSetupFromForm("A"), B: readSetupFromForm("B") } : { c: false, A: readSetupFromForm("A") };
+    const payload = btoa(unescape(encodeURIComponent(JSON.stringify(shareObj))));
     const url = `${location.origin}${location.pathname}#setup=${payload}`;
     navigator.clipboard?.writeText(url).then(() => showToast("Link copiato!")).catch(() => showToast(url));
   });
@@ -2403,7 +2461,7 @@ function init() {
     else if (state.mapFullscreen) applyMapFullscreen(false);
   });
 
-  const setZoom = f => { state.combinedFovDeg = Math.max(0.05, Math.min(18, f)); renderCombined(); fetchCombined(false); };
+  const setZoom = f => { state.combinedFovDeg = Math.max(MIN_COMBINED_FOV, Math.min(getMaxCombinedFov(), f)); renderCombined(); fetchCombined(false); };
   const clientToSky = (clientX, clientY) => {
     const r = wrap.getBoundingClientRect();
     if (!r.width) return null;
@@ -2476,7 +2534,7 @@ function init() {
     if (e.touches.length === 2 && pinchDist > 0) {
       e.preventDefault();
       const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-      if (d > 5) state.combinedFovDeg = Math.max(0.05, Math.min(18, pinchFov * (pinchDist / d)));
+      if (d > 5) state.combinedFovDeg = Math.max(MIN_COMBINED_FOV, Math.min(getMaxCombinedFov(), pinchFov * (pinchDist / d)));
       const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
       const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
       const next = tanToSky(-(mx - pStartMx), -(my - pStartMy), pStartRa, pStartDec, state.combinedFovDeg, r.width);
@@ -2515,9 +2573,19 @@ function init() {
 
   document.getElementById("zoomInBtn").addEventListener("click", () => setZoom(state.combinedFovDeg * 0.72));
   document.getElementById("zoomOutBtn").addEventListener("click", () => setZoom(state.combinedFovDeg * 1.38));
-  document.getElementById("presetWideBtn").addEventListener("click", () => { centerOnTarget(); setZoom(Math.max(metrics("A",1).fovW, metrics("B",1).fovW) * 1.6); });
-  document.getElementById("presetCamABtn").addEventListener("click", () => { centerOnTarget(); setZoom(metrics("A",1).fovW * 1.2); });
-  document.getElementById("presetCamBBtn").addEventListener("click", () => { centerOnTarget(); setZoom(metrics("B",1).fovW * 1.2); });
+  document.getElementById("presetWideBtn").addEventListener("click", () => { centerOnTarget(); setZoom(getDefaultCombinedFov(1.4)); });
+  document.getElementById("presetCamABtn").addEventListener("click", () => {
+    if (state.viewMode === "soloB") return;
+    centerOnTarget();
+    const mA = metrics("A", 1);
+    setZoom(fitFrameFovDeg(mA.fovW, mA.fovH, 1.2));
+  });
+  document.getElementById("presetCamBBtn").addEventListener("click", () => {
+    if (!state.compareEnabled || state.viewMode === "soloA") return;
+    centerOnTarget();
+    const mB = metrics("B", 1);
+    setZoom(fitFrameFovDeg(mB.fovW, mB.fovH, 1.2));
+  });
   document.getElementById("presetObjBtn").addEventListener("click", () => { centerOnTarget(); setZoom(Math.max(0.08, (state.target.size / 60) * 3.2)); });
   document.getElementById("resetViewBtn").addEventListener("click", () => { centerOnTarget(); renderCombined(); fetchCombined(true); });
   document.getElementById("toggleReticleBtn").addEventListener("click", () => { state.showReticle = !state.showReticle; updateAll(false); });
@@ -2556,22 +2624,24 @@ window.addEventListener("load", () => {
       let decoded;
       try { decoded = atob(setupRaw); } catch { decoded = atob(decodeURIComponent(setupRaw)); }
       const p = JSON.parse(decodeURIComponent(escape(decoded)));
-      if (p.A && p.B) { state.setups.A = p.A; state.setups.B = p.B; state.compareEnabled = !!p.c; hasSaved = true; }
+      if (p.A && (p.B || !p.c)) { state.setups.A = p.A; if (p.B) state.setups.B = p.B; state.compareEnabled = !!(p.c && p.B); hasSaved = true; }
     } catch {}
   }
   if (!hasSaved) {
     try {
       const saved = JSON.parse(sGet(STORAGE_SETUP) || "null");
-      if (saved?.setups?.A) { state.setups = saved.setups; state.compareEnabled = !!saved.compareEnabled; hasSaved = true; }
+      if (saved?.setups?.A) { state.setups.A = saved.setups.A; if (saved.setups.B) state.setups.B = saved.setups.B; state.compareEnabled = !!(saved.compareEnabled && saved.setups.B); hasSaved = true; }
     } catch {}
   }
+  const savedMode = sGet(STORAGE_MODE);
+  state.viewMode = state.compareEnabled ? (["compare", "soloA", "soloB"].includes(savedMode) ? savedMode : "compare") : "soloA";
   const urlTargetParam = getUrlTargetParam();
   const urlLocalMatch = urlTargetParam
     ? CATALOG.find(o => normObjId(o.id) === normObjId(urlTargetParam) || o.name.toLowerCase() === urlTargetParam.toLowerCase())
     : null;
   const initialTarget = urlLocalMatch || loadSavedDefaultTarget() || DEFAULT_TARGET;
   applyLang(sGet(STORAGE_LANG) || "it");
-  applyViewMode(state.compareEnabled ? (sGet(STORAGE_MODE) || "compare") : "soloA");
+  applyViewMode(state.viewMode);
   selectTarget(initialTarget);
   if (urlTargetParam && !urlLocalMatch) {
     resolveTargetByQuery(urlTargetParam).then(resolved => {
